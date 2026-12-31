@@ -1,0 +1,28 @@
+# ==============================================================================
+# HyperOS 4 China ROM — Tier 2 Optional Disable List (16 packages)
+# Action: pm disable-user --user 0 (instantly reversible via pm enable --user 0)
+# Preserves: Mi Fitness (com.mi.health), Mi Home (com.xiaomi.smarthome),
+#            IR Remote (com.duokan.phone.remotecontroller), Rear Screen, Camera.
+# ==============================================================================
+
+# --- XiaoAI Voice Assistant Stack (replaced by Google Gemini Live) ---
+com.miui.voiceassist
+com.miui.voiceassistProxy
+com.miui.voicetrigger
+com.xiaomi.aiasst.service
+com.xiaomi.aiasst.vision
+com.xiaomi.aireco
+com.xiaomi.mibrain.speech
+
+# --- CN Home Widgets, Search & Content Extensions ---
+com.miui.personalassistant
+com.android.quicksearchbox
+com.miui.contentcatcher
+com.miui.contentextension
+
+# --- Optional Stock Apps (replace with Chrome / Gmail / Play Store) ---
+com.android.browser
+com.android.email
+com.miui.cleanmaster
+com.miui.greenguard
+com.miui.themestore

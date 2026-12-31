@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed by KernelSU module hyperos4_cn_globalizer -->
+<!-- Strips duplicate cn.google.services feature from /odm/etc/permissions/com.gnss.bds_preference.xml -->
+<permissions />

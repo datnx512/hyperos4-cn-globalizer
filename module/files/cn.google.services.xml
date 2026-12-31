@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed by KernelSU module hyperos4_cn_globalizer -->
+<!-- Replaces /product/etc/permissions/cn.google.services.xml systemlessly -->
+<permissions>
+    <feature name="com.google.android.feature.GOOGLE_BUILD" />
+    <feature name="com.google.android.feature.GOOGLE_EXPERIENCE" />
+    <feature name="android.software.contextualsearch" />
+    <feature name="com.google.android.feature.CONTEXTUAL_SEARCH" />
+</permissions>

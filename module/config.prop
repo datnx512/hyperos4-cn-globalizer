@@ -1,0 +1,43 @@
+# ==============================================================================
+# HyperOS 4 CN Globalizer - Configuration
+# Edit this file at: /data/adb/modules/hyperos4_cn_globalizer/config.prop
+# Set 1 to enable, 0 to disable. Run "Action" in KernelSU Manager or reboot.
+# ==============================================================================
+
+# 1. Full Gemini Live & Google Assistant Unlock
+#    - Strips cn.google.services from /product and /odm XMLs
+#    - Sets Google/Gemini as default ASSISTANT + VoiceInteractionService (Direct Boot safe)
+#    - Grants Mic/Camera/Overlay/Bluetooth/ScreenShare perms & Doze + HyperOS Millet exemptions
+#    - Maps long-press Power button (0.5s) & corner swipe to Gemini
+ENABLE_GEMINI_LIVE=1
+
+# 2. Native HyperOS 4 Circle to Search (Long-press bottom navigation bar)
+#    - Declares android.software.contextualsearch & com.google.android.feature.CONTEXTUAL_SEARCH
+#    - Sets NavLongPress=launch_google_search & long_press_home_key=launch_google_search
+#    - Runs lightweight CLOCK_MONOTONIC ContextualSearch keeper for Android 17 (0% standby drain)
+ENABLE_CIRCLE_TO_SEARCH=1
+
+# 3. Google Discover (-1 leftmost screen) & Home Search Bar unlock
+#    - Dynamically patches MiuiOsBuild_is_international_build & is_global_build
+#      in a systemless bind-mounted copy of libhyper_os_system_public.so (ARM64 PAC+BTI safe)
+#    - Sets Google RSA tier props (ro.com.miui.rsa / rsa.search / rsa.feature)
+#    - Enables Google Discover (-1 screen) in MiuiHome
+ENABLE_GOOGLE_HOME_DISCOVER=1
+
+# 4. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
+#    - Needed by HyperOS 4 Flutter UI (libapp.so) to render the native bottom Google Search Bar widget
+#    - WARNING: System-wide property read by some OEM apps (e.g. rear screen / camera).
+#      Disabled (0) by default for maximum safety; set 1 after verifying on your device.
+ENABLE_MOD_DEVICE_GLOBAL=0
+
+# 5. [OPTIONAL] Safe CN ROM Debloat (runs once on boot after unlock, creates backup & restore script)
+#    - Tier 1: Ads (MSA), Analytics, Telemetry, CN Bloatware, CN Pay/TSM, CN Keyboards
+#      (automatically skips Chinese keyboards unless an alternative IME like Gboard is enabled!)
+#    - Tier 2: Disables (reversible) XiaoAI ecosystem, Mi Browser, App Vault, CleanMaster, GreenGuard
+#      (ALWAYS preserves subscreencenter rear screen, SecurityCenter, FindDevice, Camera, Mi Home, IR Remote)
+ENABLE_DEBLOAT_TIER1=0
+ENABLE_DEBLOAT_TIER2=0
+
+# 6. [OPTIONAL] Disable HyperOS System OTA Updates (recommended for rooted devices)
+#    - Removes com.android.updater for user 0 & disables auto-OTA system flags
+ENABLE_DISABLE_OTA=0

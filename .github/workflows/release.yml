@@ -1,0 +1,43 @@
+name: Build & Release KernelSU Module
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts syntax
+        run: |
+          for f in module/*.sh scripts/*.sh; do
+            echo "Checking $f"
+            sh -n "$f"
+          done
+          bash -n build.sh
+
+      - name: Build KernelSU Module ZIP
+        run: bash build.sh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyperos4-cn-globalizer-zip
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.sha256
+          generate_release_notes: true

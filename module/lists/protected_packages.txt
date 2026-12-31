@@ -1,0 +1,41 @@
+# ==============================================================================
+# HyperOS 4 China ROM — Protected Packages (NEVER uninstall or disable!)
+# Removing any of these can cause bootloop, broken rear screen, broken camera,
+# or lost permissions/app installation capability.
+# ==============================================================================
+
+# --- Bootloop-Critical HyperOS Core ---
+com.miui.securitycenter
+com.xiaomi.finddevice
+com.miui.home
+com.android.thememanager
+com.miui.packageinstaller
+com.miui.securityinputmethod
+com.miui.powerkeeper
+com.miui.rom
+com.miui.core
+com.miui.system
+com.xiaomi.xmsf
+com.xiaomi.account
+com.android.systemui
+com.android.settings
+com.android.providers.downloads
+com.lbe.security.miui
+
+# --- Hardware-Specific Features (Xiaomi 17 Pro Rear Screen, Camera, IR) ---
+com.xiaomi.subscreencenter
+com.android.camera
+com.miui.gallery
+com.xiaomi.scanner
+com.duokan.phone.remotecontroller
+
+# --- User Ecosystem & Google Core ---
+com.mi.health
+com.xiaomi.smarthome
+com.google.android.gms
+com.google.android.gsf
+com.android.vending
+com.google.android.googlequicksearchbox
+com.google.android.apps.bard
+com.google.android.inputmethod.latin
+com.android.chrome

@@ -1,0 +1,69 @@
+#!/system/bin/sh
+# ==============================================================================
+# HyperOS 4 CN Globalizer - action.sh
+# Runs directly from the "Action" button in KernelSU Manager.
+# Re-applies live config.prop settings and prints a diagnostic health report.
+# ==============================================================================
+export PATH="/system/bin:/system/xbin:/vendor/bin"
+MODDIR="${0%/*}"
+
+echo "========================================================"
+echo "  HyperOS 4 CN Globalizer — Live Status & Re-Apply"
+echo "========================================================"
+
+# Re-apply service.sh immediately (skips boot wait)
+if [ -f "$MODDIR/service.sh" ]; then
+  echo "- Applying config.prop settings..."
+  sh "$MODDIR/service.sh" --now
+fi
+
+echo ""
+echo "--- System Feature Flags ---"
+if pm list features 2>/dev/null | grep -q "cn.google.services"; then
+  echo "[FAIL] cn.google.services is STILL present (reboot required?)"
+else
+  echo "[ OK ] cn.google.services removed"
+fi
+
+if pm list features 2>/dev/null | grep -q "android.software.contextualsearch"; then
+  echo "[ OK ] android.software.contextualsearch active"
+else
+  echo "[WARN] android.software.contextualsearch missing"
+fi
+
+echo ""
+echo "--- Systemless Bind Mounts ---"
+if grep -q "/system_ext/lib64/libhyper_os_system_public.so" /proc/mounts 2>/dev/null; then
+  echo "[ OK ] libhyper_os_system_public.so patched & mounted"
+else
+  echo "[WARN] libhyper_os_system_public.so not mounted"
+fi
+echo "  ro.com.miui.rsa        = $(getprop ro.com.miui.rsa)"
+echo "  ro.product.mod_device  = $(getprop ro.product.mod_device)"
+
+echo ""
+echo "--- Gemini Live & Assistant ---"
+ROLE=$(cmd role get-role-holders --user 0 android.app.role.ASSISTANT 2>/dev/null | tr '\n' ' ')
+echo "  ASSISTANT role         = ${ROLE:-none}"
+if dumpsys voiceinteraction 2>/dev/null | grep -q "mBound=true"; then
+  echo "[ OK ] VoiceInteractionService mBound=true"
+else
+  echo "[WARN] VoiceInteractionService not bound yet"
+fi
+
+echo ""
+echo "--- Native Circle to Search ---"
+PIDFILE="/data/local/tmp/hyperos4_cts_keeper.pid"
+if [ -f "$PIDFILE" ] && [ -d "/proc/$(cat "$PIDFILE" 2>/dev/null)" ]; then
+  echo "[ OK ] cts_keeper running (PID $(cat "$PIDFILE"))"
+else
+  echo "[WARN] cts_keeper not running"
+fi
+echo "  NavLongPress           = $(settings get secure NavLongPress 2>/dev/null)"
+echo "  long_press_power_key   = $(settings get system long_press_power_key 2>/dev/null)"
+
+echo ""
+echo "--- Google Discover (-1 Screen) ---"
+echo "  personal_assistant     = $(settings get system switch_personal_assistant 2>/dev/null)"
+echo "  home_screen_search_bar = $(settings get system key_home_screen_search_bar 2>/dev/null)"
+echo "========================================================"

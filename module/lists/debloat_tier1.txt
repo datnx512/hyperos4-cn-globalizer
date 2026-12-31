@@ -1,0 +1,57 @@
+# ==============================================================================
+# HyperOS 4 China ROM — Tier 1 Safe Debloat List (40 packages)
+# Action: pm uninstall -k --user 0 (reversible via pm install-existing --user 0)
+# Verified on: Xiaomi 17 Pro (pandora, OS4.0.6.0.XBLCNXM, Android 17)
+# ==============================================================================
+
+# --- Ads, Telemetry & Diagnostics ---
+com.miui.systemAdSolution
+com.miui.analytics
+com.miui.bugreport
+com.miui.uireporter
+com.miui.miservice
+com.miui.misightservice
+com.miui.audiomonitor
+com.miui.wmsvc
+com.bsp.catchlog
+com.xiaomi.ab
+com.xiaomi.ugd
+
+# --- CN Bloatware, Shopping, News & Mini-Apps ---
+com.miui.hybrid
+com.miui.newhome
+com.miui.newmidrive
+com.miui.phrase
+com.miui.thirdappassistant
+com.miui.yellowpage
+com.miui.huanji
+com.miui.carlink
+com.mfashiongallery.emag
+com.duokan.reader
+cn.wps.moffice_eng.xiaomi.lite
+com.xiaomi.shop
+com.xiaomi.youpin
+com.xiaomi.vipaccount
+com.xiaomi.registration
+
+# --- CN Gaming Ecosystem ---
+com.xiaomi.gamecenter
+com.xiaomi.gamecenter.sdk.service
+com.xiaomi.bsgamecenter
+com.xiaomi.minigame
+
+# --- CN Payment, Wallet, TSM & Virtual SIM ---
+com.mipay.wallet
+com.miui.nextpay
+com.miui.tsmclient
+com.xiaomi.payment
+com.unionpay.tsmservice.mi
+com.miui.virtualsim
+com.miui.vsimcore
+
+# --- Preinstalled Chinese Input Methods ---
+# NOTE: Scripts automatically SKIP these 3 packages unless an alternative IME
+# (e.g. Gboard / SwiftKey) is already installed and enabled!
+com.baidu.input_mi
+com.iflytek.inputmethod.miui
+com.sohu.inputmethod.sogou.xiaomi

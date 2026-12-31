@@ -1,0 +1,13 @@
+# Build outputs & local artifacts
+dist/
+*.zip
+*.sha256
+*.so
+*.so.orig
+*.so.patched
+*.apk
+*.log
+*.bak
+*_backup/
+.DS_Store
+Thumbs.db

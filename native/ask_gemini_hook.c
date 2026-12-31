@@ -95,7 +95,17 @@ typedef struct {
     uint64_t r3;
 } HyperResult40;      /* 40 bytes -> returned via x8 sret in AAPCS64 */
 
+typedef struct {
+    uint8_t is_none;  /* 0 = Some(&str), 1 = None */
+    uint8_t pad[7];
+    const char *ptr;
+    size_t len;
+} HyperOptStr24;      /* 24 bytes -> returned via x8 sret in AAPCS64 */
+
 typedef RustStr (*fn_Aim_get_str)(void *aim);
+typedef RustStr (*fn_ComponentName_get_str)(void *comp);
+typedef HyperOptStr24 (*fn_Intent_get_opt_str)(void *intent);
+typedef void *(*fn_Intent_get_component)(void *intent);
 typedef int32_t (*fn_Service_start_service)(void *aim, void *shared_runtime);
 typedef int32_t (*fn_Service_start_service_common)(void *aim, void *shared_runtime, int32_t flag);
 
@@ -125,6 +135,7 @@ static fn_android_dlopen_ext  g_orig_android_dlopen_ext  = NULL;
 
 static fn_Service_start_service        g_orig_Service_start_service        = NULL;
 static fn_Service_start_service_common g_orig_Service_start_service_common = NULL;
+static fn_Scene_start_activity         g_orig_Scene_start_activity         = NULL;
 
 static pthread_mutex_t g_hook_lock = PTHREAD_MUTEX_INITIALIZER;
 static bool g_flutter_hooked  = false;
@@ -419,7 +430,8 @@ static bool launch_gemini_uri(void *shared_runtime, const char *uri) {
     /* FLAG_ACTIVITY_NEW_TASK (0x10000000) | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED (0x00200000) */
     fn_flags(intent, 0x10200000);
 
-    HyperResult40 started = fn_start(
+    fn_Scene_start_activity start_fn = g_orig_Scene_start_activity ? g_orig_Scene_start_activity : fn_start;
+    HyperResult40 started = start_fn(
         shared_runtime,
         intent,
         1,                      /* no_options / standard launch (matches 0x54ba50 -> 0xbafdd4) */
@@ -437,6 +449,163 @@ static bool launch_gemini_uri(void *shared_runtime, const char *uri) {
     }
     LOGW("Scene_start_activity returned err tag=%u for %s", started.tag, uri);
     return false;
+}
+
+/* =========================================================================
+ * Hook 4: Redirect Home Screen Swipe-Up Global Search -> Unified Search App
+ *         (e.g. Pixel Search: Google Web + Local Apps/Contacts/Files/Settings)
+ * ========================================================================= */
+static bool opt_str_equals(HyperOptStr24 s, const char *lit) {
+    if (s.is_none != 0 || !s.ptr || !lit) return false;
+    size_t n = strlen(lit);
+    return s.len == n && memcmp(s.ptr, lit, n) == 0;
+}
+
+static bool rust_str_equals(RustStr s, const char *lit) {
+    if (!s.ptr || !lit) return false;
+    size_t n = strlen(lit);
+    return s.len == n && memcmp(s.ptr, lit, n) == 0;
+}
+
+static bool is_swipe_up_global_search(void *intent) {
+    if (!intent) return false;
+    static fn_Intent_get_opt_str    fn_get_action = NULL;
+    static fn_Intent_get_opt_str    fn_get_pkg    = NULL;
+    static fn_Intent_get_component  fn_get_comp   = NULL;
+    static fn_ComponentName_get_str fn_comp_pkg   = NULL;
+    static fn_ComponentName_get_str fn_comp_cls   = NULL;
+
+    if (!fn_get_action || !fn_get_comp) {
+        fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
+        void *h_schema = dlopen("libhyper_os_schema_public.so", RTLD_NOLOAD | RTLD_NOW);
+        if (h_schema) {
+            fn_get_action = (fn_Intent_get_opt_str)resolver(h_schema, "Intent_get_action");
+            fn_get_pkg    = (fn_Intent_get_opt_str)resolver(h_schema, "Intent_get_package");
+            fn_get_comp   = (fn_Intent_get_component)resolver(h_schema, "Intent_get_component");
+            fn_comp_pkg   = (fn_ComponentName_get_str)resolver(h_schema, "ComponentName_get_package_name");
+            fn_comp_cls   = (fn_ComponentName_get_str)resolver(h_schema, "ComponentName_get_class_name");
+        }
+    }
+
+    HyperOptStr24 act = { .is_none = 1, .ptr = NULL, .len = 0 };
+    if (fn_get_action) {
+        act = fn_get_action(intent);
+        if (opt_str_equals(act, "android.search.action.GLOBAL_SEARCH") ||
+            opt_str_equals(act, "android.intent.action.SEARCH") ||
+            opt_str_equals(act, "android.intent.action.WEB_SEARCH")) {
+            return true;
+        }
+    }
+
+    if (fn_get_comp && fn_comp_pkg && fn_comp_cls) {
+        void *comp = fn_get_comp(intent);
+        if (comp) {
+            RustStr cpkg = fn_comp_pkg(comp);
+            RustStr ccls = fn_comp_cls(comp);
+            if (rust_str_contains(ccls, "GoogleAppGlobalSearchImplicitGateway")) {
+                return true;
+            }
+            /* Match swipe-up SearchActivity while preserving direct Google App icon tap (ACTION_MAIN) */
+            if (rust_str_equals(cpkg, "com.google.android.googlequicksearchbox") &&
+                rust_str_contains(ccls, "SearchActivity") &&
+                !opt_str_equals(act, "android.intent.action.MAIN")) {
+                return true;
+            }
+        }
+    }
+
+    if (fn_get_pkg) {
+        HyperOptStr24 pkg = fn_get_pkg(intent);
+        if (opt_str_equals(pkg, "com.google.android.googlequicksearchbox") &&
+            act.is_none != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static HyperResult40 hook_Scene_start_activity(
+    void *shared_runtime,
+    void *intent,
+    uint64_t no_options_flag,
+    void *options_unused,
+    const char *calling_str,
+    size_t calling_len,
+    int32_t user_id,
+    void *options_bundle
+) {
+    char target[PROP_VALUE_MAX] = {0};
+    if (__system_property_get("ro.hyperos.swipe_up_search", target) > 0 &&
+        target[0] != '\0' &&
+        is_swipe_up_global_search(intent)) {
+        char uri[256];
+        int n = 0;
+        if (strchr(target, '/') != NULL) {
+            n = snprintf(
+                uri, sizeof(uri),
+                "intent:#Intent;action=android.intent.action.MAIN;"
+                "category=android.intent.category.LAUNCHER;component=%s;end",
+                target
+            );
+        } else {
+            n = snprintf(
+                uri, sizeof(uri),
+                "intent:#Intent;action=android.intent.action.MAIN;"
+                "category=android.intent.category.LAUNCHER;package=%s;end",
+                target
+            );
+        }
+
+        if (n > 0 && (size_t)n < sizeof(uri)) {
+            static fn_intent_parse_uri fn_parse = NULL;
+            static fn_Intent_add_flags fn_flags = NULL;
+            static fn_Intent_drop      fn_drop  = NULL;
+            if (!fn_parse || !fn_flags || !fn_drop) {
+                fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
+                void *h_intent = dlopen("libhyper_os_intent_public.so", RTLD_NOLOAD | RTLD_NOW);
+                void *h_schema = dlopen("libhyper_os_schema_public.so", RTLD_NOLOAD | RTLD_NOW);
+                if (h_intent) fn_parse = (fn_intent_parse_uri)resolver(h_intent, "intent_parse_uri");
+                if (h_schema) {
+                    fn_flags = (fn_Intent_add_flags)resolver(h_schema, "Intent_add_flags");
+                    fn_drop  = (fn_Intent_drop)resolver(h_schema, "Intent_drop");
+                }
+            }
+            if (fn_parse && fn_flags && fn_drop && g_orig_Scene_start_activity) {
+                HyperResult40 parsed = fn_parse(uri, (size_t)n, 1);
+                if (parsed.tag == 0 && parsed.ptr != NULL) {
+                    void *new_intent = parsed.ptr;
+                    fn_flags(new_intent, 0x10200000);
+                    HyperResult40 res = g_orig_Scene_start_activity(
+                        shared_runtime,
+                        new_intent,
+                        1,
+                        NULL,
+                        (const char *)1,
+                        0,
+                        user_id,
+                        NULL
+                    );
+                    fn_drop(new_intent);
+                    if (res.tag == 0) {
+                        LOGI("Redirected swipe-up search -> %s", target);
+                        return res;
+                    }
+                    LOGW("Unified search app '%s' failed to launch (not installed?), falling back to Google Search", target);
+                }
+            }
+        }
+    }
+
+    return g_orig_Scene_start_activity(
+        shared_runtime,
+        intent,
+        no_options_flag,
+        options_unused,
+        calling_str,
+        calling_len,
+        user_id,
+        options_bundle
+    );
 }
 
 static bool launch_gemini(void *shared_runtime) {
@@ -544,6 +713,11 @@ static void *hook_dlsym(void *handle, const char *symbol) {
                 g_orig_Service_start_service_common = (fn_Service_start_service_common)res;
             }
             return (void *)hook_Service_start_service_common;
+        } else if (strcmp(symbol, "Scene_start_activity") == 0 && res != NULL) {
+            if (!g_orig_Scene_start_activity) {
+                g_orig_Scene_start_activity = (fn_Scene_start_activity)res;
+            }
+            return (void *)hook_Scene_start_activity;
         }
     }
     return res;
@@ -599,6 +773,7 @@ static int phdr_install_cb(struct dl_phdr_info *info, size_t size, void *data) {
         const GotHookEntry launcher_hooks[] = {
             { "Service_start_service",        (void *)hook_Service_start_service,        (void **)&g_orig_Service_start_service        },
             { "Service_start_service_common", (void *)hook_Service_start_service_common, (void **)&g_orig_Service_start_service_common },
+            { "Scene_start_activity",         (void *)hook_Scene_start_activity,         (void **)&g_orig_Scene_start_activity         },
         };
         int n = patch_got_entries_for_phdr(info, launcher_hooks, sizeof(launcher_hooks) / sizeof(launcher_hooks[0]));
         if (n > 0) {

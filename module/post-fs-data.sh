@@ -11,6 +11,7 @@ ENABLE_CIRCLE_TO_SEARCH=1
 ENABLE_GOOGLE_HOME_DISCOVER=1
 ENABLE_ASK_GEMINI=1
 ASK_GEMINI_MODE=overlay
+SWIPE_UP_SEARCH_APP="rk.android.app.pixelsearch"
 ENABLE_MOD_DEVICE_GLOBAL=0
 
 [ -f "$MODDIR/config.prop" ] && . "$MODDIR/config.prop"
@@ -48,14 +49,15 @@ if [ "$ENABLE_GEMINI_LIVE" = "1" ] || [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ]; then
   fi
 fi
 
-# 2. Mount patched libhyper_os_system_public.so (+ optional Ask Gemini native hook via RO overlay)
+# 2. Mount patched libhyper_os_system_public.so (+ native MiuiHome hook via RO overlay)
 OVERLAY_MOUNTED=0
 SRC3_BASE="$MODDIR/files/libhyper_os_system_public.so"
 SRC3_HOOK="$MODDIR/files/libhyper_os_system_public_gemini.so"
 HOOK_SO="$MODDIR/files/libhyperos_gemini_hook.so"
 TGT3="/system_ext/lib64/libhyper_os_system_public.so"
 
-if [ "$ENABLE_ASK_GEMINI" = "1" ] && [ -f "$SRC3_HOOK" ] && [ -f "$HOOK_SO" ] && [ -f "$TGT3" ]; then
+if { [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; } && \
+   [ -f "$SRC3_HOOK" ] && [ -f "$HOOK_SO" ] && [ -f "$TGT3" ]; then
   # Android /data (f2fs casefold) cannot be used directly as overlayfs lowerdir;
   # stage the two tiny (~120KB) libraries on a 2MB tmpfs first.
   OVL_DIR="$MODDIR/overlay_lib64"
@@ -77,6 +79,7 @@ if [ "$ENABLE_ASK_GEMINI" = "1" ] && [ -f "$SRC3_HOOK" ] && [ -f "$HOOK_SO" ] &&
 
   if [ -n "$RESETPROP" ]; then
     "$RESETPROP" ro.hyperos.ask_gemini_mode "${ASK_GEMINI_MODE:-overlay}"
+    "$RESETPROP" ro.hyperos.swipe_up_search "${SWIPE_UP_SEARCH_APP}"
   fi
 fi
 

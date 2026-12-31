@@ -12,6 +12,7 @@ ENABLE_CIRCLE_TO_SEARCH=1
 ENABLE_GOOGLE_HOME_DISCOVER=1
 ENABLE_ASK_GEMINI=1
 ASK_GEMINI_MODE=overlay
+SWIPE_UP_SEARCH_APP="rk.android.app.pixelsearch"
 ENABLE_MOD_DEVICE_GLOBAL=0
 ENABLE_DEBLOAT_TIER1=0
 ENABLE_DEBLOAT_TIER2=0
@@ -153,10 +154,11 @@ if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
   fi
 fi
 
-if [ "$ENABLE_ASK_GEMINI" = "1" ]; then
+if [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; then
   for rp in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop /data/adb/ap/bin/resetprop; do
     if [ -x "$rp" ]; then
       "$rp" ro.hyperos.ask_gemini_mode "${ASK_GEMINI_MODE:-overlay}"
+      "$rp" ro.hyperos.swipe_up_search "${SWIPE_UP_SEARCH_APP}"
       break
     fi
   done

@@ -5,8 +5,8 @@
 SKIPUNZIP=0
 
 ui_print "========================================================"
-ui_print "  HyperOS 4 CN Globalizer (v1.1.0)"
-ui_print "  Gemini Live + CTS + Discover + Ask Gemini Home Pill"
+ui_print "  HyperOS 4 CN Globalizer (v1.2.0)"
+ui_print "  Gemini Live + Ask Gemini + Unified Search + CTS + Discover"
 ui_print "========================================================"
 
 # 1. Verify ARM64 architecture
@@ -26,6 +26,9 @@ if [ -f "$OLD_MOD/config.prop" ]; then
   cp -f "$OLD_MOD/config.prop" "$MODPATH/config.prop"
   if ! grep -q "^ENABLE_ASK_GEMINI=" "$MODPATH/config.prop" 2>/dev/null; then
     printf '\n# Added in v1.1.0: Home Screen Ask Gemini Pill\nENABLE_ASK_GEMINI=1\nASK_GEMINI_MODE=overlay\n' >> "$MODPATH/config.prop"
+  fi
+  if ! grep -q "^SWIPE_UP_SEARCH_APP=" "$MODPATH/config.prop" 2>/dev/null; then
+    printf '\n# Added in v1.2.0: Unified Swipe-Up Search (Google + Local)\nSWIPE_UP_SEARCH_APP=rk.android.app.pixelsearch\n' >> "$MODPATH/config.prop"
   fi
 fi
 

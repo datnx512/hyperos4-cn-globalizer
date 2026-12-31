@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.0
+- **Unified Swipe-Up Search — Google Web + Local On-Device Search (`SWIPE_UP_SEARCH_APP`):**
+  - Extended `native/ask_gemini_hook.c` with a `Scene_start_activity` GOT hook in `libapp_launcher.so` that intercepts Home screen swipe-up global search (`GLOBAL_SEARCH` / `GoogleAppGlobalSearchImplicitGateway`, while preserving direct Google App icon taps) and redirects it to any unified local+Google search app configured via `SWIPE_UP_SEARCH_APP` in `config.prop` (default: **Pixel Search** `rk.android.app.pixelsearch`).
+  - Automatic fallback: if the configured app is not installed yet, seamlessly falls back to default Google Search without breaking the gesture.
+  - Supports instant live switching via KernelSU Manager **Action** button (`action.sh`) with installation diagnostics — no reboot required after installing Pixel Search or changing `SWIPE_UP_SEARCH_APP`.
+
 ## v1.1.0
 - **Home Screen "Ask Gemini" Pill (`ENABLE_ASK_GEMINI=1`, `ASK_GEMINI_MODE=overlay|app`):**
   - Replaces the HyperOS 4 home screen `"Ask XiaoAi"` pill button above the dock with **`[Gemini sparkle] Ask Gemini`** (English) and **`[Gemini sparkle] Hỏi Gemini`** (Vietnamese) without touching `MiuiHome.apk` (APK v3 signature stays 100% intact) and without requiring Zygisk/LSPosed or a KernelSU metamodule.

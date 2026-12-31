@@ -21,10 +21,10 @@ All-in-one **KernelSU / Magisk** systemless module & standalone toolkit for **Xi
    - Vì `MiuiHome.apk` trên HyperOS 4 đã được viết lại hoàn toàn bằng **Flutter + Rust** (không dùng Dalvik/ART nên Xposed/LSPosed không thể hook), module mở khóa trực tiếp nhân Rust gốc `circle_to_search_helper` bằng feature `android.software.contextualsearch` + `com.google.android.feature.CONTEXTUAL_SEARCH` và khóa `NavLongPress=launch_google_search`.
    - Chạy kèm tiến trình nền siêu nhẹ `cts_keeper.sh` (dùng `CLOCK_MONOTONIC` tự tạm dừng khi Deep Sleep → **0% hao pin chờ**) để duy trì `ContextualSearchManagerService` trỏ về Google trên Android 17.
 
-3. **Home Screen "Ask Gemini" Pill (`ENABLE_ASK_GEMINI=1`, Mới ở `v1.1.0`)**
-   - Biến nút viên thuốc **Ask XiaoAi** phía trên thanh Dock của màn hình chính HyperOS 4 (`com.miui.home`) thành **Ask Gemini** (tiếng Anh) / **Hỏi Gemini** (tiếng Việt) kèm biểu tượng **ngôi sao Gemini 4 cánh** (tự thích ứng nền sáng/tối) và **chạm mở thẳng Google Gemini**.
+3. **Home Screen "Ask Gemini" Pill & Unified Swipe-Up Search (`ENABLE_ASK_GEMINI=1`, `SWIPE_UP_SEARCH_APP`)**
+   - Biến nút viên thuốc **Ask XiaoAi** phía trên thanh Dock của màn hình chính HyperOS 4 (`com.miui.home`) thành **Ask Gemini** (tiếng Anh) / **Hỏi Gemini** (tiếng Việt) kèm biểu tượng **ngôi sao Gemini 4 cánh** (tự thích ứng nền sáng/tối) và **chạm mở thẳng Google Gemini** (`overlay` nổi mặc định hoặc `app`).
+   - **Kết hợp Tìm kiếm Google + Tìm kiếm nội bộ (Mới ở `v1.2.0`):** Cử chỉ **vuốt từ dưới lên** trên màn hình chính tự động mở **Pixel Search** (`rk.android.app.pixelsearch` — hoặc bất kỳ app tìm kiếm nào cấu hình trong `SWIPE_UP_SEARCH_APP`) để tìm **cùng lúc Google Web + Ứng dụng + Danh bạ + Tệp tin + Cài đặt** trên 1 thanh tìm kiếm duy nhất. Nếu máy chưa cài Pixel Search, tự động fallback mượt về Google Search mặc định!
    - Hoạt động bằng **native runtime hook mã nguồn mở** (`native/ask_gemini_hook.c`, chuẩn ARM64 PAC+BTI) được nạp qua `DT_NEEDED` + `overlayfs` chỉ đọc trên `/system_ext/lib64` — **không chỉnh sửa `MiuiHome.apk`** (giữ nguyên 100% chữ ký APK v3), **không cần Zygisk/LSPosed**, **không cần metamodule**.
-   - Hỗ trợ 2 chế độ qua `ASK_GEMINI_MODE`: `overlay` (mặc định — bật khung Gemini nổi mượt trên màn hình) hoặc `app` (mở thẳng ứng dụng Google Gemini).
 
 4. **Google Discover (-1 Screen) & Home Search Bar (`ENABLE_GOOGLE_HOME_DISCOVER=1`)**
    - **Không chứa bất kỳ binary độc quyền nào của Xiaomi trong repo.**
@@ -44,7 +44,7 @@ All-in-one **KernelSU / Magisk** systemless module & standalone toolkit for **Xi
 
 ### Cách 1: Cài KernelSU Module (Khuyên dùng / Recommended)
 
-1. Cài trước ứng dụng **Google** (`com.google.android.googlequicksearchbox`), **Gemini** (`com.google.android.apps.bard`), và **Speech Recognition & Synthesis from Google** (`com.google.android.tts`) từ Play Store.
+1. Cài trước ứng dụng **Google** (`com.google.android.googlequicksearchbox`), **Gemini** (`com.google.android.apps.bard`), **Speech Recognition & Synthesis from Google** (`com.google.android.tts`), và *(khuyên dùng cho tìm kiếm nội bộ + Google)* **Pixel Search** (`rk.android.app.pixelsearch`) từ Play Store.
 2. Tải file `hyperos4-cn-globalizer-v*.zip` từ mục [**Releases**](https://github.com/datnx512/hyperos4-cn-globalizer/releases) (hoặc tự build bằng `bash build.sh`).
 3. Mở **KernelSU Manager** → tab **Modules** → **Install** → chọn file `.zip`.
 4. Khởi động lại máy (**Reboot**).
@@ -85,6 +85,7 @@ Chỉnh sửa file `/data/adb/modules/hyperos4_cn_globalizer/config.prop` (`1` =
 | `ENABLE_GOOGLE_HOME_DISCOVER` | `1` | Vá động `libhyper_os_system_public.so` + `ro.com.miui.rsa=tier1` + `personal_assistant_google` |
 | `ENABLE_ASK_GEMINI` | `1` | Biến nút **Ask XiaoAi** trên màn hình chính thành **Ask Gemini** (chữ EN/VI, icon ngôi sao Gemini, chạm mở Google Gemini) |
 | `ASK_GEMINI_MODE` | `overlay` | Chế độ mở khi chạm nút Ask Gemini: `overlay` (khung Gemini nổi) hoặc `app` (mở app Google Gemini toàn màn hình) |
+| `SWIPE_UP_SEARCH_APP` | `rk.android.app.pixelsearch` | App tìm kiếm hợp nhất (Google + nội bộ) khi vuốt từ dưới lên; tự fallback về Google Search nếu chưa cài; để `""` để giữ mặc định |
 | `ENABLE_MOD_DEVICE_GLOBAL` | `0` | Tùy chọn giả lập `ro.product.mod_device=<device>_global` cho thanh Google Search Bar trong Flutter UI *(kiểm tra kỹ màn hình phụ/Camera khi bật)* |
 | `ENABLE_DEBLOAT_TIER1` | `0` | Tự động chạy Debloat Tầng 1 một lần duy nhất + tự tạo script khôi phục tại `/sdcard/Download/hyperos4_cn_globalizer_backup/` |
 | `ENABLE_DEBLOAT_TIER2` | `0` | Tự động vô hiệu hóa Tầng 2 (XiaoAI, Mi Browser, App Vault...) một lần duy nhất |
@@ -97,8 +98,8 @@ Chỉnh sửa file `/data/adb/modules/hyperos4_cn_globalizer/config.prop` (`1` =
 ```bash
 bash build.sh
 # Output:
-#   dist/hyperos4-cn-globalizer-v1.1.0.zip
-#   dist/hyperos4-cn-globalizer-v1.1.0.zip.sha256
+#   dist/hyperos4-cn-globalizer-v1.2.0.zip
+#   dist/hyperos4-cn-globalizer-v1.2.0.zip.sha256
 ```
 
 ---

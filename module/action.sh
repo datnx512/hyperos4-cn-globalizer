@@ -47,6 +47,17 @@ else
   echo "[INFO] Ask Gemini hook not loaded in com.miui.home (reboot required or disabled)"
 fi
 echo "  ask_gemini_mode        = $(getprop ro.hyperos.ask_gemini_mode)"
+SWIPE_APP=$(getprop ro.hyperos.swipe_up_search)
+if [ -n "$SWIPE_APP" ]; then
+  SWIPE_PKG="${SWIPE_APP%%/*}"
+  if pm path --user 0 "$SWIPE_PKG" >/dev/null 2>&1; then
+    echo "[ OK ] swipe_up_search        = $SWIPE_APP (installed)"
+  else
+    echo "[INFO] swipe_up_search        = $SWIPE_APP (not installed yet -> Google fallback)"
+  fi
+else
+  echo "  swipe_up_search        = default (Google Search)"
+fi
 echo "  ro.com.miui.rsa        = $(getprop ro.com.miui.rsa)"
 echo "  ro.product.mod_device  = $(getprop ro.product.mod_device)"
 

@@ -33,7 +33,15 @@ ENABLE_GOOGLE_HOME_DISCOVER=1
 ENABLE_ASK_GEMINI=1
 ASK_GEMINI_MODE=overlay
 
-# 5. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
+# 5. Unified Swipe-Up Search (Google Web + Local Apps/Contacts/Files/Settings)
+#    - Redirects Home screen swipe-up search (GLOBAL_SEARCH) to a unified search app
+#      such as Pixel Search ("rk.android.app.pixelsearch").
+#    - Accepts package name ("rk.android.app.pixelsearch") or explicit "pkg/activity".
+#    - Automatically falls back to Google Search if the app is not installed yet.
+#    - Set empty ("") to keep default Google Search.
+SWIPE_UP_SEARCH_APP=rk.android.app.pixelsearch
+
+# 6. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
 #    - Needed by HyperOS 4 Flutter UI (libapp.so) to render the native bottom Google Search Bar widget
 #    - WARNING: System-wide property read by some OEM apps (e.g. rear screen / camera).
 #      Disabled (0) by default for maximum safety; set 1 after verifying on your device.

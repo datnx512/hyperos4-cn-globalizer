@@ -31,7 +31,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hyperos4-cn-globalizer-zip
-          path: dist/*
+          path: |
+            dist/*.zip
+            dist/*.sha256
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')

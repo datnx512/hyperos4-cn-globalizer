@@ -32,12 +32,21 @@ else
 fi
 
 echo ""
-echo "--- Systemless Bind Mounts ---"
-if grep -q "/system_ext/lib64/libhyper_os_system_public.so" /proc/mounts 2>/dev/null; then
-  echo "[ OK ] libhyper_os_system_public.so patched & mounted"
+echo "--- Systemless Mounts & Native Hook ---"
+if grep -q " /system_ext/lib64 overlay " /proc/mounts 2>/dev/null; then
+  echo "[ OK ] /system_ext/lib64 RO overlay active (Ask Gemini + Discover)"
+elif grep -q "/system_ext/lib64/libhyper_os_system_public.so" /proc/mounts 2>/dev/null; then
+  echo "[ OK ] libhyper_os_system_public.so patched & bind-mounted"
 else
   echo "[WARN] libhyper_os_system_public.so not mounted"
 fi
+HOME_PID=$(pidof com.miui.home 2>/dev/null | awk '{print $1}')
+if [ -n "$HOME_PID" ] && grep -q "libhyperos_gemini_hook.so" "/proc/$HOME_PID/maps" 2>/dev/null; then
+  echo "[ OK ] Ask Gemini hook active in com.miui.home (PID $HOME_PID)"
+else
+  echo "[INFO] Ask Gemini hook not loaded in com.miui.home (reboot required or disabled)"
+fi
+echo "  ask_gemini_mode        = $(getprop ro.hyperos.ask_gemini_mode)"
 echo "  ro.com.miui.rsa        = $(getprop ro.com.miui.rsa)"
 echo "  ro.product.mod_device  = $(getprop ro.product.mod_device)"
 
@@ -63,7 +72,7 @@ echo "  NavLongPress           = $(settings get secure NavLongPress 2>/dev/null)
 echo "  long_press_power_key   = $(settings get system long_press_power_key 2>/dev/null)"
 
 echo ""
-echo "--- Google Discover (-1 Screen) ---"
+echo "--- Google Discover (-1 Screen) & Ask Gemini Pill ---"
 echo "  personal_assistant     = $(settings get system switch_personal_assistant 2>/dev/null)"
 echo "  home_screen_search_bar = $(settings get system key_home_screen_search_bar 2>/dev/null)"
 echo "========================================================"

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0
+- **Home Screen "Ask Gemini" Pill (`ENABLE_ASK_GEMINI=1`, `ASK_GEMINI_MODE=overlay|app`):**
+  - Replaces the HyperOS 4 home screen `"Ask XiaoAi"` pill button above the dock with **`[Gemini sparkle] Ask Gemini`** (English) and **`[Gemini sparkle] Hỏi Gemini`** (Vietnamese) without touching `MiuiHome.apk` (APK v3 signature stays 100% intact) and without requiring Zygisk/LSPosed or a KernelSU metamodule.
+  - Added open-source ARM64 PAC+BTI native runtime hook (`native/ask_gemini_hook.c`) + pure-Python anti-aliased Gemini sparkle icon generator (`native/gen_gemini_icons.py`) compiled automatically by `build.sh` and GitHub Actions CI.
+  - Extended `module/patch_hyperos_lib.sh` with `--inject-needed <libname>` (pure-BusyBox `DT_SONAME` → `DT_NEEDED` rewrite) and added `tmpfs`-backed read-only `overlayfs` staging in `module/post-fs-data.sh` (compatible with Android `f2fs` casefold `/data`, with automatic bind-mount fallback).
+  - Redirects tapping the pill from `com.miui.voiceassist/VoiceService` directly to Google Gemini (`overlay` floating sheet via `ACTION_ASSIST`, or full `app` via `com.google.android.apps.bard`) using native HyperOS `Scene_start_activity` + `intent_parse_uri`.
+  - Automatically preserves `com.miui.voiceassist` during Tier 2 debloat when `ENABLE_ASK_GEMINI=1` so `MiuiHome` keeps rendering the pill button, and adds live hook diagnostics to `action.sh`.
+
 ## v1.0.0
 - Initial public release tested on **Xiaomi 17 Pro (`pandora`)**, HyperOS `OS4.0.6.0.XBLCNXM` (China ROM, Android 17 / SDK 37, KernelSU 3.4.2).
 - **Full Gemini Live & Google Assistant unlock:** strips `cn.google.services` from both `/product` and `/odm`, sets `GOOGLE_BUILD` / `GOOGLE_EXPERIENCE`, Direct-Boot-safe `GsaVoiceInteractionService` binding, Doze + HyperOS Millet exemptions, power button & corner swipe triggers.

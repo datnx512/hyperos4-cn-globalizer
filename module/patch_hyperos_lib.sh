@@ -6,7 +6,7 @@
 # with ARM64 PAC/BTI-safe "return 1" stubs.
 #
 # Usage:
-#   sh patch_hyperos_lib.sh <input_so> <output_so>
+#   sh patch_hyperos_lib.sh <input_so> <output_so> [--inject-needed <libname>]
 # Exit codes:
 #   0 = patched successfully
 #   1 = input missing / not a valid AArch64 ELF64 / symbols not found
@@ -14,6 +14,10 @@
 
 SRC="$1"
 OUT="$2"
+INJECT_LIB=""
+if [ "$3" = "--inject-needed" ] && [ -n "$4" ]; then
+  INJECT_LIB="$4"
+fi
 
 if [ -z "$SRC" ] || [ -z "$OUT" ] || [ ! -f "$SRC" ]; then
   echo "[patcher] ERROR: Input library not found: $SRC" >&2
@@ -84,7 +88,7 @@ if [ "$E_SHNUM" -eq 0 ] || [ "$E_SHOFF" -eq 0 ]; then
   exit 1
 fi
 
-# 2. Parse Section Headers to locate SHT_DYNSYM (type 11) and its linked .dynstr
+# 2. Parse Section Headers to locate SHT_DYNSYM (type 11), its linked .dynstr, and SHT_DYNAMIC (type 6)
 SH_TOTAL=$((E_SHNUM * E_SHENTSIZE))
 SH_INFO=$(read_bytes "$E_SHOFF" "$SH_TOTAL" | run_cmd awk -v es="$E_SHENTSIZE" -v num="$E_SHNUM" '
 {
@@ -94,11 +98,16 @@ function u32(o) { return b[o] + b[o+1]*256 + b[o+2]*65536 + b[o+3]*16777216 }
 function u64(o) { return u32(o) + u32(o+4)*4294967296 }
 END {
   dynsym_idx = -1
+  dyn_off = 0
+  dyn_size = 0
   for (s = 0; s < num; s++) {
     base = s * es
-    if (u32(base + 4) == 11) {
+    stype = u32(base + 4)
+    if (stype == 11 && dynsym_idx < 0) {
       dynsym_idx = s
-      break
+    } else if (stype == 6 && dyn_size == 0) {
+      dyn_off  = u64(base + 24)
+      dyn_size = u64(base + 32)
     }
   }
   if (dynsym_idx < 0) { print "ERR no_dynsym"; exit }
@@ -112,7 +121,7 @@ END {
   sb = dynsym_link * es
   dynstr_off  = u64(sb + 24)
   dynstr_size = u64(sb + 32)
-  printf "OK %.0f %.0f %.0f %.0f %.0f\n", dynsym_off, dynsym_size, dynsym_es, dynstr_off, dynstr_size
+  printf "OK %.0f %.0f %.0f %.0f %.0f %.0f %.0f\n", dynsym_off, dynsym_size, dynsym_es, dynstr_off, dynstr_size, dyn_off, dyn_size
 }')
 
 case "$SH_INFO" in
@@ -129,6 +138,8 @@ DYNSYM_SIZE="$3"
 DYNSYM_ES="$4"
 DYNSTR_OFF="$5"
 DYNSTR_SIZE="$6"
+DYNAMIC_OFF="$7"
+DYNAMIC_SIZE="$8"
 
 # 3. Parse Program Headers to collect PT_LOAD segments (vaddr -> file offset)
 PH_TOTAL=$((E_PHNUM * E_PHENTSIZE))
@@ -306,6 +317,89 @@ if [ "$PATCHED" -lt 2 ]; then
   echo "[patcher] ERROR: Expected 2 patched symbols, got $PATCHED" >&2
   rm -f "$OUT"
   exit 1
+fi
+
+# 7. [OPTIONAL] Convert DT_SONAME -> DT_NEEDED to auto-load companion hook library
+if [ -n "$INJECT_LIB" ]; then
+  if [ "$DYNAMIC_OFF" -eq 0 ] || [ "$DYNAMIC_SIZE" -eq 0 ]; then
+    echo "[patcher] ERROR: Missing SHT_DYNAMIC for --inject-needed" >&2
+    rm -f "$OUT"
+    exit 1
+  fi
+
+  SONAME_INFO=$(read_bytes "$DYNAMIC_OFF" "$DYNAMIC_SIZE" | run_cmd awk -v doff="$DYNAMIC_OFF" '
+  {
+    for (i = 1; i <= NF; i++) b[n++] = $i + 0
+  }
+  function u32(o) { return b[o] + b[o+1]*256 + b[o+2]*65536 + b[o+3]*16777216 }
+  function u64(o) { return u32(o) + u32(o+4)*4294967296 }
+  END {
+    cnt = int(n / 16)
+    for (i = 0; i < cnt; i++) {
+      base = i * 16
+      tag = u64(base)
+      val = u64(base + 8)
+      if (tag == 14) {
+        printf "OK %.0f %.0f\n", doff + base, val
+        exit
+      }
+    }
+    print "ERR no_soname"
+  }')
+
+  case "$SONAME_INFO" in
+    OK\ *) ;;
+    *)
+      echo "[patcher] ERROR: DT_SONAME not found in .dynamic ($SONAME_INFO)" >&2
+      rm -f "$OUT"
+      exit 1
+      ;;
+  esac
+
+  set -- $SONAME_INFO
+  SONAME_DYN_OFF="$2"
+  SONAME_STR_IDX="$3"
+  SONAME_FILE_OFF=$((DYNSTR_OFF + SONAME_STR_IDX))
+
+  # Measure existing SONAME string length in .dynstr (up to NUL)
+  ORIG_LEN=$(read_bytes "$SONAME_FILE_OFF" 128 | run_cmd awk '
+  {
+    for (i = 1; i <= NF; i++) {
+      if (($i + 0) == 0) {
+        print len
+        exit
+      }
+      len++
+    }
+  }
+  END { print len + 0 }' | run_cmd head -n 1)
+
+  NEW_LEN=$(printf '%s' "$INJECT_LIB" | run_cmd wc -c | run_cmd tr -d ' \n\r\t')
+  if [ "$NEW_LEN" -gt "$ORIG_LEN" ] || [ "$ORIG_LEN" -eq 0 ]; then
+    echo "[patcher] ERROR: Inject lib name '$INJECT_LIB' (${NEW_LEN}B) exceeds DT_SONAME slot (${ORIG_LEN}B)" >&2
+    rm -f "$OUT"
+    exit 1
+  fi
+
+  # Rewrite DT_SONAME (14) -> DT_NEEDED (1) in .dynamic (8-byte little-endian)
+  run_cmd printf '\x01\x00\x00\x00\x00\x00\x00\x00' | run_cmd dd of="$OUT" bs=1 seek="$SONAME_DYN_OFF" conv=notrunc 2>/dev/null || {
+    echo "[patcher] ERROR: Failed writing DT_NEEDED tag at $SONAME_DYN_OFF" >&2
+    rm -f "$OUT"
+    exit 1
+  }
+
+  # Write new library name + zero-pad remaining bytes of old SONAME slot
+  PAD_COUNT=$((ORIG_LEN - NEW_LEN + 1))
+  {
+    run_cmd printf '%s' "$INJECT_LIB"
+    run_cmd dd if=/dev/zero bs=1 count="$PAD_COUNT" 2>/dev/null
+  } | run_cmd dd of="$OUT" bs=1 seek="$SONAME_FILE_OFF" conv=notrunc 2>/dev/null || {
+    echo "[patcher] ERROR: Failed writing DT_NEEDED name at $SONAME_FILE_OFF" >&2
+    rm -f "$OUT"
+    exit 1
+  }
+
+  echo "[patcher] Injected DT_NEEDED=$INJECT_LIB @ dyn=$SONAME_DYN_OFF str=$SONAME_FILE_OFF (slot=${ORIG_LEN}B)"
 fi
 
 chmod 0644 "$OUT"

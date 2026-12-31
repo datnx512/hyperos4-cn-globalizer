@@ -10,6 +10,8 @@ MODDIR="${0%/*}"
 ENABLE_GEMINI_LIVE=1
 ENABLE_CIRCLE_TO_SEARCH=1
 ENABLE_GOOGLE_HOME_DISCOVER=1
+ENABLE_ASK_GEMINI=1
+ASK_GEMINI_MODE=overlay
 ENABLE_MOD_DEVICE_GLOBAL=0
 ENABLE_DEBLOAT_TIER1=0
 ENABLE_DEBLOAT_TIER2=0
@@ -138,17 +140,26 @@ if [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ] && is_pkg_installed com.google.android.g
 fi
 
 # ==============================================================================
-# 3. Google Discover (-1 Screen) & Home Search Bar
+# 3. Google Discover (-1 Screen), Home Search Bar & Ask Gemini Pill
 # ==============================================================================
 if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
   settings put system open_personal_assistant 1
   settings put system switch_personal_assistant personal_assistant_google
   settings put secure switch_personal_assistant personal_assistant_google
-  if [ "$ENABLE_MOD_DEVICE_GLOBAL" = "1" ]; then
+  if [ "$ENABLE_ASK_GEMINI" = "1" ] || [ "$ENABLE_MOD_DEVICE_GLOBAL" = "1" ]; then
     settings put system key_home_screen_search_bar 3
   else
     settings put system key_home_screen_search_bar 2
   fi
+fi
+
+if [ "$ENABLE_ASK_GEMINI" = "1" ]; then
+  for rp in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop /data/adb/ap/bin/resetprop; do
+    if [ -x "$rp" ]; then
+      "$rp" ro.hyperos.ask_gemini_mode "${ASK_GEMINI_MODE:-overlay}"
+      break
+    fi
+  done
 fi
 
 # ==============================================================================
@@ -201,6 +212,11 @@ if [ "$ENABLE_DEBLOAT_TIER2" = "1" ] && [ ! -f "$MODDIR/.debloat_tier2_done" ] &
     pkg=$(echo "$pkg" | tr -d '\r' | sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//')
     [ -z "$pkg" ] && continue
     is_protected "$pkg" && continue
+
+    # MiuiHome checks com.miui.voiceassist to show the pill button (which our hook turns into Ask Gemini)
+    if [ "$ENABLE_ASK_GEMINI" = "1" ] && [ "$pkg" = "com.miui.voiceassist" ]; then
+      continue
+    fi
 
     if is_pkg_installed "$pkg"; then
       if pm disable-user --user 0 "$pkg" >/dev/null 2>&1; then

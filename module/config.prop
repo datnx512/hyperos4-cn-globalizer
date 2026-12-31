@@ -24,7 +24,16 @@ ENABLE_CIRCLE_TO_SEARCH=1
 #    - Enables Google Discover (-1 screen) in MiuiHome
 ENABLE_GOOGLE_HOME_DISCOVER=1
 
-# 4. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
+# 4. Home Screen "Ask Gemini" Pill (replaces "Ask XiaoAi" above the dock)
+#    - Signature-safe native runtime hook for MiuiHome (zero APK modification, no Zygisk/LSPosed)
+#    - Replaces "Ask XiaoAi" -> "Ask Gemini" (EN) & "Hỏi XiaoAi" -> "Hỏi Gemini" (VI)
+#    - Replaces XiaoAI swirl icon with crisp Gemini 4-point sparkle (light & dark wallpaper)
+#    - Redirects tap action from XiaoAI VoiceService directly to Google Gemini
+#    - ASK_GEMINI_MODE: "overlay" (floating Ask Gemini sheet, default) or "app" (full Gemini app)
+ENABLE_ASK_GEMINI=1
+ASK_GEMINI_MODE=overlay
+
+# 5. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
 #    - Needed by HyperOS 4 Flutter UI (libapp.so) to render the native bottom Google Search Bar widget
 #    - WARNING: System-wide property read by some OEM apps (e.g. rear screen / camera).
 #      Disabled (0) by default for maximum safety; set 1 after verifying on your device.

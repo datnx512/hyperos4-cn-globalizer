@@ -9,6 +9,8 @@ MODDIR="${0%/*}"
 ENABLE_GEMINI_LIVE=1
 ENABLE_CIRCLE_TO_SEARCH=1
 ENABLE_GOOGLE_HOME_DISCOVER=1
+ENABLE_ASK_GEMINI=1
+ASK_GEMINI_MODE=overlay
 ENABLE_MOD_DEVICE_GLOBAL=0
 
 [ -f "$MODDIR/config.prop" ] && . "$MODDIR/config.prop"
@@ -46,23 +48,53 @@ if [ "$ENABLE_GEMINI_LIVE" = "1" ] || [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ]; then
   fi
 fi
 
-# 2. Bind-mount dynamically patched libhyper_os_system_public.so (Google Discover & Home Search Bar)
-if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
-  SRC3="$MODDIR/files/libhyper_os_system_public.so"
-  TGT3="/system_ext/lib64/libhyper_os_system_public.so"
-  if [ -f "$SRC3" ] && [ -f "$TGT3" ]; then
-    chmod 0644 "$SRC3"
-    chcon u:object_r:system_lib_file:s0 "$SRC3" 2>/dev/null
-    if ! grep -q "$TGT3" /proc/mounts 2>/dev/null; then
-      mount --bind "$SRC3" "$TGT3"
+# 2. Mount patched libhyper_os_system_public.so (+ optional Ask Gemini native hook via RO overlay)
+OVERLAY_MOUNTED=0
+SRC3_BASE="$MODDIR/files/libhyper_os_system_public.so"
+SRC3_HOOK="$MODDIR/files/libhyper_os_system_public_gemini.so"
+HOOK_SO="$MODDIR/files/libhyperos_gemini_hook.so"
+TGT3="/system_ext/lib64/libhyper_os_system_public.so"
+
+if [ "$ENABLE_ASK_GEMINI" = "1" ] && [ -f "$SRC3_HOOK" ] && [ -f "$HOOK_SO" ] && [ -f "$TGT3" ]; then
+  # Android /data (f2fs casefold) cannot be used directly as overlayfs lowerdir;
+  # stage the two tiny (~120KB) libraries on a 2MB tmpfs first.
+  OVL_DIR="$MODDIR/overlay_lib64"
+  mkdir -p "$OVL_DIR"
+  umount -l "$OVL_DIR" 2>/dev/null || true
+  if mount -t tmpfs -o mode=0755,size=2m tmpfs "$OVL_DIR" 2>/dev/null; then
+    cp -f "$SRC3_HOOK" "$OVL_DIR/libhyper_os_system_public.so"
+    cp -f "$HOOK_SO" "$OVL_DIR/libhyperos_gemini_hook.so"
+    chmod 0755 "$OVL_DIR"
+    chmod 0644 "$OVL_DIR/libhyper_os_system_public.so" "$OVL_DIR/libhyperos_gemini_hook.so"
+    chcon u:object_r:system_lib_file:s0 "$OVL_DIR" "$OVL_DIR/libhyper_os_system_public.so" "$OVL_DIR/libhyperos_gemini_hook.so" 2>/dev/null
+
+    if mount -t overlay -o "ro,lowerdir=${OVL_DIR}:/system_ext/lib64" overlay /system_ext/lib64 2>/dev/null; then
+      OVERLAY_MOUNTED=1
+    else
+      umount -l "$OVL_DIR" 2>/dev/null || true
     fi
   fi
 
   if [ -n "$RESETPROP" ]; then
-    "$RESETPROP" ro.com.miui.rsa tier1
-    "$RESETPROP" ro.com.miui.rsa.search tier1
-    "$RESETPROP" ro.com.miui.rsa.feature tier1
+    "$RESETPROP" ro.hyperos.ask_gemini_mode "${ASK_GEMINI_MODE:-overlay}"
   fi
+fi
+
+# Fallback (or when ENABLE_ASK_GEMINI=0): plain single-file bind mount for Google Discover
+if [ "$OVERLAY_MOUNTED" -eq 0 ] && [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
+  if [ -f "$SRC3_BASE" ] && [ -f "$TGT3" ]; then
+    chmod 0644 "$SRC3_BASE"
+    chcon u:object_r:system_lib_file:s0 "$SRC3_BASE" 2>/dev/null
+    if ! grep -q "$TGT3" /proc/mounts 2>/dev/null; then
+      mount --bind "$SRC3_BASE" "$TGT3"
+    fi
+  fi
+fi
+
+if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ] && [ -n "$RESETPROP" ]; then
+  "$RESETPROP" ro.com.miui.rsa tier1
+  "$RESETPROP" ro.com.miui.rsa.search tier1
+  "$RESETPROP" ro.com.miui.rsa.feature tier1
 fi
 
 # 3. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device -> <device>_global for Flutter bottom search bar UI

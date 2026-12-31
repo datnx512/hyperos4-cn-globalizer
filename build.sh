@@ -7,7 +7,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 MOD_DIR="$ROOT_DIR/module"
+NATIVE_DIR="$ROOT_DIR/native"
 DIST_DIR="$ROOT_DIR/dist"
+BUILD_DIR="$DIST_DIR/build"
 
 if [ ! -f "$MOD_DIR/module.prop" ]; then
   echo "ERROR: module/module.prop not found!" >&2
@@ -19,10 +21,10 @@ MOD_ID=$(grep '^id=' "$MOD_DIR/module.prop" | head -n 1 | cut -d'=' -f2 | tr -d 
 OUT_NAME="hyperos4-cn-globalizer-${VERSION}.zip"
 OUT_ZIP="$DIST_DIR/$OUT_NAME"
 
-mkdir -p "$DIST_DIR"
-rm -f "$OUT_ZIP" "${OUT_ZIP}.sha256"
+mkdir -p "$DIST_DIR" "$BUILD_DIR"
+rm -f "$OUT_ZIP" "${OUT_ZIP}.sha256" "$BUILD_DIR/libhyperos_gemini_hook.so"
 
-# Safety audit: never allow proprietary binaries (.so/.apk) or temp state inside release ZIP
+# Safety audit: never allow binaries (.so/.apk) or temp state inside module/
 FORBIDDEN=$(find "$MOD_DIR" -type f \( -name '*.so' -o -name '*.apk' -o -name '*.orig' -o -name '*.bak' -o -name '.*_done' \) || true)
 if [ -n "$FORBIDDEN" ]; then
   echo "ERROR: Refusing to package forbidden/temporary files in module/:" >&2
@@ -30,14 +32,93 @@ if [ -n "$FORBIDDEN" ]; then
   exit 1
 fi
 
+# Build open-source ARM64 native Ask Gemini hook (if source present)
+HOOK_SO=""
+if [ -f "$NATIVE_DIR/ask_gemini_hook.c" ]; then
+  echo "Generating Gemini sparkle icon header..."
+  python3 "$NATIVE_DIR/gen_gemini_icons.py"
+
+  CC_BIN="${CC_ANDROID:-}"
+  EXTRA_CC_FLAGS=""
+  if [ -z "$CC_BIN" ]; then
+    for ndk in "${ANDROID_NDK_LATEST_HOME:-}" "${ANDROID_NDK_HOME:-}" "${ANDROID_NDK_ROOT:-}"; do
+      [ -n "$ndk" ] || continue
+      for api in 35 34 33 31 30; do
+        cand="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${api}-clang"
+        if [ -x "$cand" ]; then
+          CC_BIN="$cand"
+          break 2
+        fi
+      done
+    done
+  fi
+  if [ -z "$CC_BIN" ] && [ "$(uname -m)" = "aarch64" ] && command -v clang >/dev/null 2>&1; then
+    CC_BIN="$(command -v clang)"
+    EXTRA_CC_FLAGS="--target=aarch64-linux-android35"
+  fi
+
+  if [ -z "$CC_BIN" ]; then
+    echo "ERROR: No ARM64 Android clang compiler found (set CC_ANDROID or ANDROID_NDK_HOME)." >&2
+    exit 1
+  fi
+
+  HOOK_SO="$BUILD_DIR/libhyperos_gemini_hook.so"
+  echo "Compiling native/ask_gemini_hook.c with $CC_BIN..."
+  "$CC_BIN" $EXTRA_CC_FLAGS \
+    -shared -fPIC -O2 -Wall -Wextra -Werror \
+    -march=armv8-a -mbranch-protection=standard -fvisibility=hidden \
+    -Wl,-soname,libhyperos_gemini_hook.so \
+    -Wl,--exclude-libs,ALL -Wl,--no-undefined \
+    -Wl,-z,relro -Wl,-z,now -Wl,-z,max-page-size=16384 -Wl,-z,force-bti \
+    -s "$NATIVE_DIR/ask_gemini_hook.c" -o "$HOOK_SO" -llog -ldl
+
+  # Remove any host/Termux DT_RPATH (15) or DT_RUNPATH (29) entries from .dynamic
+  python3 - "$HOOK_SO" <<'PYEOF'
+import struct, sys
+
+path = sys.argv[1]
+data = bytearray(open(path, "rb").read())
+e_shoff = struct.unpack_from("<Q", data, 40)[0]
+e_shentsize, e_shnum = struct.unpack_from("<HH", data, 58)
+
+for i in range(e_shnum):
+    off = e_shoff + i * e_shentsize
+    sh_type = struct.unpack_from("<I", data, off + 4)[0]
+    if sh_type == 6:  # SHT_DYNAMIC
+        dyn_off, dyn_sz = struct.unpack_from("<QQ", data, off + 24)
+        entries = []
+        removed = 0
+        for p in range(dyn_off, dyn_off + dyn_sz, 16):
+            tag, val = struct.unpack_from("<qQ", data, p)
+            if tag == 0:
+                break
+            if tag in (15, 29):  # DT_RPATH, DT_RUNPATH
+                removed += 1
+                continue
+            entries.append((tag, val))
+        if removed:
+            total_slots = dyn_sz // 16
+            for idx in range(total_slots):
+                p = dyn_off + idx * 16
+                if idx < len(entries):
+                    struct.pack_into("<qQ", data, p, entries[idx][0], entries[idx][1])
+                else:
+                    struct.pack_into("<qQ", data, p, 0, 0)
+            open(path, "wb").write(data)
+            print(f"Stripped {removed} DT_RPATH/DT_RUNPATH entry from {path}")
+        break
+PYEOF
+fi
+
 # Package deterministically using Python zipfile with explicit Unix file modes
-python3 - "$MOD_DIR" "$OUT_ZIP" <<'PYEOF'
+python3 - "$MOD_DIR" "$OUT_ZIP" "$HOOK_SO" <<'PYEOF'
 import os
 import sys
 import zipfile
 
 mod_dir = sys.argv[1]
 out_zip = sys.argv[2]
+hook_so = sys.argv[3]
 
 exec_names = {
     "update-binary",
@@ -60,6 +141,9 @@ for root, dirs, files in os.walk(mod_dir):
         full = os.path.join(root, fname)
         rel = os.path.relpath(full, mod_dir).replace(os.sep, "/")
         entries.append((full, rel, fname))
+
+if hook_so and os.path.isfile(hook_so):
+    entries.append((hook_so, "files/libhyperos_gemini_hook.so", "libhyperos_gemini_hook.so"))
 
 with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
     for full, rel, fname in entries:

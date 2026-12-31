@@ -5,7 +5,7 @@
 SKIPUNZIP=0
 
 ui_print "========================================================"
-ui_print "  HyperOS 4 CN Globalizer (v1.2.0)"
+ui_print "  HyperOS 4 CN Globalizer (v1.2.1)"
 ui_print "  Gemini Live + Ask Gemini + Unified Search + CTS + Discover"
 ui_print "========================================================"
 

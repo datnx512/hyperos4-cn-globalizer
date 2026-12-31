@@ -110,8 +110,17 @@ for i in range(e_shnum):
 PYEOF
 fi
 
+# Build open-source ContextualSearch RRO overlay APK (if source present)
+RRO_APK=""
+if [ -f "$ROOT_DIR/overlay/build_rro.py" ]; then
+  RRO_APK="$BUILD_DIR/HyperOSContextualSearchOverlay.apk"
+  rm -f "$RRO_APK"
+  echo "Building open-source ContextualSearch RRO APK..."
+  python3 "$ROOT_DIR/overlay/build_rro.py" "$RRO_APK"
+fi
+
 # Package deterministically using Python zipfile with explicit Unix file modes
-python3 - "$MOD_DIR" "$OUT_ZIP" "$HOOK_SO" <<'PYEOF'
+python3 - "$MOD_DIR" "$OUT_ZIP" "$HOOK_SO" "${RRO_APK:-}" <<'PYEOF'
 import os
 import sys
 import zipfile
@@ -119,6 +128,7 @@ import zipfile
 mod_dir = sys.argv[1]
 out_zip = sys.argv[2]
 hook_so = sys.argv[3]
+rro_apk = sys.argv[4] if len(sys.argv) > 4 else ""
 
 exec_names = {
     "update-binary",
@@ -144,6 +154,9 @@ for root, dirs, files in os.walk(mod_dir):
 
 if hook_so and os.path.isfile(hook_so):
     entries.append((hook_so, "files/libhyperos_gemini_hook.so", "libhyperos_gemini_hook.so"))
+
+if rro_apk and os.path.isfile(rro_apk):
+    entries.append((rro_apk, "files/HyperOSContextualSearchOverlay.apk", "HyperOSContextualSearchOverlay.apk"))
 
 with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
     for full, rel, fname in entries:

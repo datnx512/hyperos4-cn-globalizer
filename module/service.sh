@@ -136,6 +136,10 @@ if [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ] && is_pkg_installed com.google.android.g
   settings put secure search_press_hold_nav_handle_enabled 1
   settings put secure search_long_press_home_enabled 1
 
+  # Re-enable Google App's ContextualSearch entrypoint (Google auto-disables it if
+  # contextual_search service was missing on a prior boot before the RRO was mounted)
+  pm enable --user 0 com.google.android.googlequicksearchbox/com.google.android.apps.search.omnient.host.contextualsearch.ContextualSearchServiceEntrypoint >/dev/null 2>&1
+
   # Start lightweight CLOCK_MONOTONIC ContextualSearch keeper
   setsid /system/bin/sh "$MODDIR/cts_keeper.sh" >/dev/null 2>&1 </dev/null &
 fi
@@ -146,6 +150,7 @@ fi
 if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
   settings put system open_personal_assistant 1
   settings put system switch_personal_assistant personal_assistant_google
+  settings put system switch_personal_assistant_google 1
   settings put secure switch_personal_assistant personal_assistant_google
   if [ "$ENABLE_ASK_GEMINI" = "1" ] || [ "$ENABLE_MOD_DEVICE_GLOBAL" = "1" ]; then
     settings put system key_home_screen_search_bar 3
@@ -154,9 +159,11 @@ if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
   fi
 fi
 
-if [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; then
+if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ] || [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; then
   for rp in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop /data/adb/ap/bin/resetprop; do
     if [ -x "$rp" ]; then
+      "$rp" ro.hyperos.home_discover "${ENABLE_GOOGLE_HOME_DISCOVER:-1}"
+      "$rp" ro.hyperos.ask_gemini_enable "${ENABLE_ASK_GEMINI:-1}"
       "$rp" ro.hyperos.ask_gemini_mode "${ASK_GEMINI_MODE:-overlay}"
       "$rp" ro.hyperos.swipe_up_search "${SWIPE_UP_SEARCH_APP}"
       break

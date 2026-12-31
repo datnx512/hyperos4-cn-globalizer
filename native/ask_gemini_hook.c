@@ -79,6 +79,7 @@ typedef int (*fn_AAsset_isAllocated)(void *asset);
 typedef void *(*fn_dlsym)(void *handle, const char *symbol);
 typedef void *(*fn_dlopen)(const char *filename, int flag);
 typedef void *(*fn_android_dlopen_ext)(const char *filename, int flag, const void *extinfo);
+typedef int (*fn_system_property_get)(const char *name, char *value);
 
 /* HyperOS Rust FFI ABI (verified on OS4.0.6.0.XBLCNXM / Android 17 ARM64) */
 typedef struct {
@@ -124,23 +125,27 @@ typedef HyperResult40 (*fn_Scene_start_activity)(
 );
 
 /* Saved originals */
-static fn_AAssetManager_open  g_orig_AAssetManager_open  = NULL;
-static fn_AAsset_close        g_orig_AAsset_close        = NULL;
-static fn_AAsset_getLength    g_orig_AAsset_getLength    = NULL;
-static fn_AAsset_getBuffer    g_orig_AAsset_getBuffer    = NULL;
-static fn_AAsset_isAllocated  g_orig_AAsset_isAllocated  = NULL;
-static fn_dlsym               g_orig_dlsym               = NULL;
-static fn_dlopen              g_orig_dlopen              = NULL;
-static fn_android_dlopen_ext  g_orig_android_dlopen_ext  = NULL;
+static fn_AAssetManager_open   g_orig_AAssetManager_open   = NULL;
+static fn_AAsset_close         g_orig_AAsset_close         = NULL;
+static fn_AAsset_getLength     g_orig_AAsset_getLength     = NULL;
+static fn_AAsset_getBuffer     g_orig_AAsset_getBuffer     = NULL;
+static fn_AAsset_isAllocated   g_orig_AAsset_isAllocated   = NULL;
+static fn_dlsym                g_orig_dlsym                = NULL;
+static fn_dlopen               g_orig_dlopen               = NULL;
+static fn_android_dlopen_ext   g_orig_android_dlopen_ext   = NULL;
+static fn_system_property_get  g_orig_system_property_get  = NULL;
 
 static fn_Service_start_service        g_orig_Service_start_service        = NULL;
 static fn_Service_start_service_common g_orig_Service_start_service_common = NULL;
 static fn_Scene_start_activity         g_orig_Scene_start_activity         = NULL;
 
 static pthread_mutex_t g_hook_lock = PTHREAD_MUTEX_INITIALIZER;
-static bool g_flutter_hooked  = false;
-static bool g_launcher_hooked = false;
+static bool g_flutter_hooked   = false;
+static bool g_launcher_hooked  = false;
+static bool g_sys_hooked       = false;
 static bool g_snapshot_patched = false;
+static bool g_ask_gemini_enabled = true;
+static bool g_discover_enabled   = true;
 
 /* =========================================================================
  * Helper: Safe byte-pattern search & CoW page patching
@@ -627,8 +632,33 @@ static bool launch_gemini(void *shared_runtime) {
     return launch_gemini_uri(shared_runtime, kUriApp);
 }
 
+/* =========================================================================
+ * Hook 4: Per-process ro.product.mod_device -> <device>_global inside com.miui.home
+ * Enables Flutter GoogleOverlaySwipeController (-1 Google Discover) & Search Bar
+ * without changing system-wide ro.product.mod_device (keeps rear screen & camera safe).
+ * ========================================================================= */
+static int hook_system_property_get(const char *name, char *value) {
+    int len = g_orig_system_property_get
+        ? g_orig_system_property_get(name, value)
+        : __system_property_get(name, value);
+    if (g_discover_enabled && name && value &&
+        strcmp(name, "ro.product.mod_device") == 0 &&
+        len > 0 && !ends_with(value, "_global")) {
+        if ((size_t)len + 7 < PROP_VALUE_MAX) {
+            memcpy(value + len, "_global", 8);
+            len += 7;
+            static bool logged = false;
+            if (!logged) {
+                logged = true;
+                LOGI("Spoofed ro.product.mod_device -> %s (in-process com.miui.home only)", value);
+            }
+        }
+    }
+    return len;
+}
+
 static int32_t hook_Service_start_service(void *aim, void *shared_runtime) {
-    if (is_xiaoai_voice_target(aim)) {
+    if (g_ask_gemini_enabled && is_xiaoai_voice_target(aim)) {
         LOGI("Intercepted Service_start_service(com.miui.voiceassist) -> redirecting to Gemini");
         if (launch_gemini(shared_runtime)) {
             return 0;
@@ -638,7 +668,7 @@ static int32_t hook_Service_start_service(void *aim, void *shared_runtime) {
 }
 
 static int32_t hook_Service_start_service_common(void *aim, void *shared_runtime, int32_t flag) {
-    if (is_xiaoai_voice_target(aim)) {
+    if (g_ask_gemini_enabled && is_xiaoai_voice_target(aim)) {
         LOGI("Intercepted Service_start_service_common(com.miui.voiceassist, flag=%d) -> redirecting to Gemini", flag);
         if (launch_gemini(shared_runtime)) {
             return 0;
@@ -653,7 +683,7 @@ static int32_t hook_Service_start_service_common(void *aim, void *shared_runtime
  * Hook 2: Replace XiaoAI pill indicator icons via AAssetManager
  * ========================================================================= */
 static void *hook_AAssetManager_open(void *mgr, const char *filename, int mode) {
-    if (filename) {
+    if (g_ask_gemini_enabled && filename) {
         if (ends_with(filename, "super_xiaoai_indicator_icon.webp")) {
             LOGI("Serving Gemini light sparkle icon for %s", filename);
             return (void *)&g_asset_light;
@@ -663,7 +693,7 @@ static void *hook_AAssetManager_open(void *mgr, const char *filename, int mode) 
             return (void *)&g_asset_dark;
         }
     }
-    if (!g_launcher_hooked) {
+    if (!g_launcher_hooked || !g_sys_hooked) {
         install_all_hooks();
     }
     return g_orig_AAssetManager_open ? g_orig_AAssetManager_open(mgr, filename, mode) : NULL;
@@ -699,10 +729,17 @@ static void *hook_dlsym(void *handle, const char *symbol) {
     if (symbol) {
         if ((strcmp(symbol, "_kDartIsolateSnapshotData") == 0 ||
              strcmp(symbol, "kDartIsolateSnapshotData") == 0) && res != NULL) {
-            patch_dart_snapshot_region(res);
-            if (!g_launcher_hooked) {
+            if (g_ask_gemini_enabled) {
+                patch_dart_snapshot_region(res);
+            }
+            if (!g_launcher_hooked || !g_sys_hooked) {
                 install_all_hooks();
             }
+        } else if (strcmp(symbol, "__system_property_get") == 0 && res != NULL) {
+            if (!g_orig_system_property_get) {
+                g_orig_system_property_get = (fn_system_property_get)res;
+            }
+            return (void *)hook_system_property_get;
         } else if (strcmp(symbol, "Service_start_service") == 0 && res != NULL) {
             if (!g_orig_Service_start_service) {
                 g_orig_Service_start_service = (fn_Service_start_service)res;
@@ -725,20 +762,30 @@ static void *hook_dlsym(void *handle, const char *symbol) {
 
 static void *hook_dlopen(const char *filename, int flag) {
     void *h = g_orig_dlopen ? g_orig_dlopen(filename, flag) : dlopen(filename, flag);
-    if (h && filename && strstr(filename, "libapp.so") && !g_snapshot_patched) {
-        fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
-        void *snap = resolver(h, "_kDartIsolateSnapshotData");
-        if (snap) patch_dart_snapshot_region(snap);
+    if (h && filename) {
+        if (g_ask_gemini_enabled && strstr(filename, "libapp.so") && !g_snapshot_patched) {
+            fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
+            void *snap = resolver(h, "_kDartIsolateSnapshotData");
+            if (snap) patch_dart_snapshot_region(snap);
+        }
+        if (!g_sys_hooked || !g_launcher_hooked) {
+            install_all_hooks();
+        }
     }
     return h;
 }
 
 static void *hook_android_dlopen_ext(const char *filename, int flag, const void *extinfo) {
     void *h = g_orig_android_dlopen_ext ? g_orig_android_dlopen_ext(filename, flag, extinfo) : NULL;
-    if (h && filename && strstr(filename, "libapp.so") && !g_snapshot_patched) {
-        fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
-        void *snap = resolver(h, "_kDartIsolateSnapshotData");
-        if (snap) patch_dart_snapshot_region(snap);
+    if (h && filename) {
+        if (g_ask_gemini_enabled && strstr(filename, "libapp.so") && !g_snapshot_patched) {
+            fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
+            void *snap = resolver(h, "_kDartIsolateSnapshotData");
+            if (snap) patch_dart_snapshot_region(snap);
+        }
+        if (!g_sys_hooked || !g_launcher_hooked) {
+            install_all_hooks();
+        }
     }
     return h;
 }
@@ -751,16 +798,28 @@ static int phdr_install_cb(struct dl_phdr_info *info, size_t size, void *data) {
     (void)data;
     if (!info->dlpi_name || info->dlpi_name[0] == '\0') return 0;
 
+    if (!g_sys_hooked && strstr(info->dlpi_name, "libhyper_os_sys.dylib.so")) {
+        const GotHookEntry sys_hooks[] = {
+            { "__system_property_get", (void *)hook_system_property_get, (void **)&g_orig_system_property_get },
+        };
+        int n = patch_got_entries_for_phdr(info, sys_hooks, sizeof(sys_hooks) / sizeof(sys_hooks[0]));
+        if (n > 0) {
+            g_sys_hooked = true;
+            LOGI("Hooked %d GOT entries in %s", n, info->dlpi_name);
+        }
+    }
+
     if (!g_flutter_hooked && strstr(info->dlpi_name, "libhyper_os_flutter.so")) {
         const GotHookEntry flutter_hooks[] = {
-            { "AAssetManager_open", (void *)hook_AAssetManager_open, (void **)&g_orig_AAssetManager_open },
-            { "AAsset_close",       (void *)hook_AAsset_close,       (void **)&g_orig_AAsset_close       },
-            { "AAsset_getLength",   (void *)hook_AAsset_getLength,   (void **)&g_orig_AAsset_getLength   },
-            { "AAsset_getBuffer",   (void *)hook_AAsset_getBuffer,   (void **)&g_orig_AAsset_getBuffer   },
-            { "AAsset_isAllocated", (void *)hook_AAsset_isAllocated, (void **)&g_orig_AAsset_isAllocated },
-            { "dlsym",              (void *)hook_dlsym,              (void **)&g_orig_dlsym              },
-            { "dlopen",             (void *)hook_dlopen,             (void **)&g_orig_dlopen             },
-            { "android_dlopen_ext", (void *)hook_android_dlopen_ext, (void **)&g_orig_android_dlopen_ext },
+            { "AAssetManager_open",    (void *)hook_AAssetManager_open,    (void **)&g_orig_AAssetManager_open    },
+            { "AAsset_close",          (void *)hook_AAsset_close,          (void **)&g_orig_AAsset_close          },
+            { "AAsset_getLength",      (void *)hook_AAsset_getLength,      (void **)&g_orig_AAsset_getLength      },
+            { "AAsset_getBuffer",      (void *)hook_AAsset_getBuffer,      (void **)&g_orig_AAsset_getBuffer      },
+            { "AAsset_isAllocated",    (void *)hook_AAsset_isAllocated,    (void **)&g_orig_AAsset_isAllocated    },
+            { "dlsym",                 (void *)hook_dlsym,                 (void **)&g_orig_dlsym                 },
+            { "dlopen",                (void *)hook_dlopen,                (void **)&g_orig_dlopen                },
+            { "android_dlopen_ext",    (void *)hook_android_dlopen_ext,    (void **)&g_orig_android_dlopen_ext    },
+            { "__system_property_get", (void *)hook_system_property_get,   (void **)&g_orig_system_property_get   },
         };
         int n = patch_got_entries_for_phdr(info, flutter_hooks, sizeof(flutter_hooks) / sizeof(flutter_hooks[0]));
         if (n > 0) {
@@ -774,6 +833,7 @@ static int phdr_install_cb(struct dl_phdr_info *info, size_t size, void *data) {
             { "Service_start_service",        (void *)hook_Service_start_service,        (void **)&g_orig_Service_start_service        },
             { "Service_start_service_common", (void *)hook_Service_start_service_common, (void **)&g_orig_Service_start_service_common },
             { "Scene_start_activity",         (void *)hook_Scene_start_activity,         (void **)&g_orig_Scene_start_activity         },
+            { "__system_property_get",        (void *)hook_system_property_get,          (void **)&g_orig_system_property_get          },
         };
         int n = patch_got_entries_for_phdr(info, launcher_hooks, sizeof(launcher_hooks) / sizeof(launcher_hooks[0]));
         if (n > 0) {
@@ -782,7 +842,7 @@ static int phdr_install_cb(struct dl_phdr_info *info, size_t size, void *data) {
         }
     }
 
-    if (!g_snapshot_patched && strstr(info->dlpi_name, "libapp.so")) {
+    if (g_ask_gemini_enabled && !g_snapshot_patched && strstr(info->dlpi_name, "libapp.so")) {
         fn_dlsym resolver = g_orig_dlsym ? g_orig_dlsym : dlsym;
         void *h = dlopen(info->dlpi_name, RTLD_NOLOAD | RTLD_NOW);
         if (h) {
@@ -814,6 +874,15 @@ static void ask_gemini_hook_init(void) {
     if (!is_miui_home_process()) {
         return;
     }
-    LOGI("Initializing Ask Gemini hook inside com.miui.home (pid=%d)", (int)getpid());
+    char prop_val[PROP_VALUE_MAX] = {0};
+    if (__system_property_get("ro.hyperos.ask_gemini_enable", prop_val) > 0 && strcmp(prop_val, "0") == 0) {
+        g_ask_gemini_enabled = false;
+    }
+    prop_val[0] = '\0';
+    if (__system_property_get("ro.hyperos.home_discover", prop_val) > 0 && strcmp(prop_val, "0") == 0) {
+        g_discover_enabled = false;
+    }
+    LOGI("Initializing HyperOS Home hook inside com.miui.home (pid=%d, ask_gemini=%d, discover=%d)",
+         (int)getpid(), g_ask_gemini_enabled ? 1 : 0, g_discover_enabled ? 1 : 0);
     install_all_hooks();
 }

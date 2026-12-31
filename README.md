@@ -19,18 +19,18 @@ All-in-one **KernelSU / Magisk** systemless module & standalone toolkit for **Xi
 
 2. **Native HyperOS 4 Circle to Search (`ENABLE_CIRCLE_TO_SEARCH=1`)**
    - Vì `MiuiHome.apk` trên HyperOS 4 đã được viết lại hoàn toàn bằng **Flutter + Rust** (không dùng Dalvik/ART nên Xposed/LSPosed không thể hook), module mở khóa trực tiếp nhân Rust gốc `circle_to_search_helper` bằng feature `android.software.contextualsearch` + `com.google.android.feature.CONTEXTUAL_SEARCH` và khóa `NavLongPress=launch_google_search`.
-   - Chạy kèm tiến trình nền siêu nhẹ `cts_keeper.sh` (dùng `CLOCK_MONOTONIC` tự tạm dừng khi Deep Sleep → **0% hao pin chờ**) để duy trì `ContextualSearchManagerService` trỏ về Google trên Android 17.
+   - Tích hợp **RRO Overlay mã nguồn mở** (`overlay/` → `HyperOSContextualSearchOverlay.apk`, mount systemless lên `/vendor/overlay`) ghi đè `config_defaultContextualSearchPackageName=com.google.android.googlequicksearchbox` để Android 17 `SystemServer` khởi động `ContextualSearchManagerService` nguyên bản ngay khi boot (khắc phục lỗi crash `MiuiHome` khi nhấn giữ thanh điều hướng), kèm tiến trình siêu nhẹ `cts_keeper.sh` (dùng `CLOCK_MONOTONIC` → **0% hao pin chờ**).
 
 3. **Home Screen "Ask Gemini" Pill & Unified Swipe-Up Search (`ENABLE_ASK_GEMINI=1`, `SWIPE_UP_SEARCH_APP`)**
    - Biến nút viên thuốc **Ask XiaoAi** phía trên thanh Dock của màn hình chính HyperOS 4 (`com.miui.home`) thành **Ask Gemini** (tiếng Anh) / **Hỏi Gemini** (tiếng Việt) kèm biểu tượng **ngôi sao Gemini 4 cánh** (tự thích ứng nền sáng/tối) và **chạm mở thẳng Google Gemini** (`overlay` nổi mặc định hoặc `app`).
-   - **Kết hợp Tìm kiếm Google + Tìm kiếm nội bộ (Mới ở `v1.2.0`):** Cử chỉ **vuốt từ dưới lên** trên màn hình chính tự động mở **Pixel Search** (`rk.android.app.pixelsearch` — hoặc bất kỳ app tìm kiếm nào cấu hình trong `SWIPE_UP_SEARCH_APP`) để tìm **cùng lúc Google Web + Ứng dụng + Danh bạ + Tệp tin + Cài đặt** trên 1 thanh tìm kiếm duy nhất. Nếu máy chưa cài Pixel Search, tự động fallback mượt về Google Search mặc định!
+   - **Kết hợp Tìm kiếm Google + Tìm kiếm nội bộ (`v1.2.0+`):** Cử chỉ **vuốt từ dưới lên** trên màn hình chính tự động mở **Pixel Search** (`rk.android.app.pixelsearch` — hoặc bất kỳ app tìm kiếm nào cấu hình trong `SWIPE_UP_SEARCH_APP`) để tìm **cùng lúc Google Web + Ứng dụng + Danh bạ + Tệp tin + Cài đặt** trên 1 thanh tìm kiếm duy nhất. Nếu máy chưa cài Pixel Search, tự động fallback mượt về Google Search mặc định!
    - Hoạt động bằng **native runtime hook mã nguồn mở** (`native/ask_gemini_hook.c`, chuẩn ARM64 PAC+BTI) được nạp qua `DT_NEEDED` + `overlayfs` chỉ đọc trên `/system_ext/lib64` — **không chỉnh sửa `MiuiHome.apk`** (giữ nguyên 100% chữ ký APK v3), **không cần Zygisk/LSPosed**, **không cần metamodule**.
 
 4. **Google Discover (-1 Screen) & Home Search Bar (`ENABLE_GOOGLE_HOME_DISCOVER=1`)**
    - **Không chứa bất kỳ binary độc quyền nào của Xiaomi trong repo.**
    - Tích hợp **Pure-BusyBox ELF64 ARM64 Dynamic Patcher** (`module/patch_hyperos_lib.sh`): tự động đọc bảng `.dynsym`/`.dynstr` và `PT_LOAD` ngay trên máy khi cài để tìm offset của `MiuiOsBuild_is_global_build` và `MiuiOsBuild_is_international_build` trong `/system_ext/lib64/libhyper_os_system_public.so`, rồi vá bản sao systemless bằng lệnh ARM64 an toàn **PAC + BTI** (`paciasp; mov w0, #1; autiasp; ret`).
+   - Giả lập `ro.product.mod_device=<device>_global` **chỉ riêng trong tiến trình `com.miui.home`** qua GOT hook `__system_property_get`, giúp giao diện Flutter của MiuiHome đăng ký đầy đủ `GoogleOverlaySwipeController` (vuốt sang trang tin tức Google bên trái ngoài cùng) và thanh Google Search Bar mà **giữ nguyên `ro.product.mod_device` toàn hệ thống** (an toàn tuyệt đối cho màn hình phụ `com.xiaomi.subscreencenter` và Leica Camera!).
    - Đặt `ro.com.miui.rsa=tier1`, `ro.com.miui.rsa.search=tier1`, `switch_personal_assistant=personal_assistant_google` — mở khóa `GoogleLauncherOverlayHandler` mà **không cần đổi vùng hệ thống**.
-   - Tùy chọn nâng cao `ENABLE_MOD_DEVICE_GLOBAL=0` (mặc định tắt để đảm bảo tương thích tuyệt đối với màn hình phụ/Camera; bật `1` nếu muốn hiển thị đầy đủ thanh Google Search Bar bên trong giao diện Flutter của MiuiHome).
 
 5. **Safe CN Debloat & OTA Blocker (Tùy chọn / Optional)**
    - **Tier 1 (40 gói — `pm uninstall -k --user 0`):** Quảng cáo (MSA), Analytics, Telemetry, Bloatware, Game Center, CN Wallet/TSM, bàn phím TQ *(tự động bỏ qua bàn phím TQ nếu máy chưa cài Gboard/bàn phím thay thế!)*.
@@ -98,8 +98,8 @@ Chỉnh sửa file `/data/adb/modules/hyperos4_cn_globalizer/config.prop` (`1` =
 ```bash
 bash build.sh
 # Output:
-#   dist/hyperos4-cn-globalizer-v1.2.0.zip
-#   dist/hyperos4-cn-globalizer-v1.2.0.zip.sha256
+#   dist/hyperos4-cn-globalizer-v1.2.1.zip
+#   dist/hyperos4-cn-globalizer-v1.2.1.zip.sha256
 ```
 
 ---
@@ -115,19 +115,24 @@ bash build.sh
 
 ```text
 hyperos4-cn-globalizer/
-├── build.sh                           # Biên dịch hook ARM64 + đóng gói module .zip + SHA256
+├── build.sh                           # Biên dịch hook ARM64 + RRO APK + đóng gói module .zip + SHA256
 ├── update.json                        # KernelSU Manager auto-update manifest
 ├── CHANGELOG.md
-├── .github/workflows/release.yml      # CI kiểm tra cú pháp + biên dịch NDK + phát hành GitHub Release
+├── .github/workflows/release.yml      # CI kiểm tra cú pháp + biên dịch NDK/aapt2 + phát hành GitHub Release
 ├── native/
-│   ├── ask_gemini_hook.c              # Native runtime hook (text CoW, icon AAsset, tap -> Gemini)
+│   ├── ask_gemini_hook.c              # Native runtime hook (Ask Gemini, Unified Search, in-process mod_device)
 │   ├── gen_gemini_icons.py            # Pure-Python generator tạo icon Gemini 4 cánh sắc nét (sáng/tối)
+│   └── README.md
+├── overlay/
+│   ├── AndroidManifest.xml            # Pure-AOSP static RRO targetPackage="android"
+│   ├── res/values/config.xml          # config_defaultContextualSearchPackageName -> Google App
+│   ├── build_rro.py                   # aapt2 + pure-Python APK Signature Scheme v2 builder
 │   └── README.md
 ├── module/
 │   ├── module.prop / config.prop
 │   ├── customize.sh                   # Kiểm tra ARM64, giữ config.prop, gọi ELF64 dynamic patcher
 │   ├── patch_hyperos_lib.sh           # Pure-BusyBox ELF64 ARM64 PAC+BTI patcher + DT_NEEDED injector
-│   ├── post-fs-data.sh                # Systemless bind mounts + tmpfs-backed RO overlay /system_ext/lib64
+│   ├── post-fs-data.sh                # Systemless bind mounts + RO overlay /system_ext/lib64 & /vendor/overlay
 │   ├── service.sh                     # Direct-Boot-safe init (Gemini Live, CTS, Discover, Debloat, OTA)
 │   ├── cts_keeper.sh                  # Android 17 ContextualSearch keeper (CLOCK_MONOTONIC)
 │   ├── action.sh                      # Nút Action chẩn đoán trực tiếp trong KernelSU Manager

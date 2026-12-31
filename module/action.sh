@@ -73,6 +73,18 @@ fi
 
 echo ""
 echo "--- Native Circle to Search ---"
+if [ -f "/vendor/overlay/HyperOSContextualSearchOverlay.apk" ]; then
+  echo "[ OK ] /vendor/overlay ContextualSearch RRO mounted"
+else
+  echo "[WARN] ContextualSearch RRO not mounted (reboot required?)"
+fi
+CTS_CFG=$(cmd overlay lookup android android:string/config_defaultContextualSearchPackageName 2>/dev/null | tr -d '\r\n')
+echo "  default_cts_pkg        = ${CTS_CFG:-<empty - reboot required>}"
+if service check contextual_search 2>/dev/null | grep -q ": found$"; then
+  echo "[ OK ] contextual_search system service active"
+else
+  echo "[WARN] contextual_search system service missing (reboot required)"
+fi
 PIDFILE="/data/local/tmp/hyperos4_cts_keeper.pid"
 if [ -f "$PIDFILE" ] && [ -d "/proc/$(cat "$PIDFILE" 2>/dev/null)" ]; then
   echo "[ OK ] cts_keeper running (PID $(cat "$PIDFILE"))"

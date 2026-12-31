@@ -49,6 +49,25 @@ if [ "$ENABLE_GEMINI_LIVE" = "1" ] || [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ]; then
   fi
 fi
 
+# 1.5. Mount ContextualSearch RRO overlay in /vendor/overlay
+#      Sets android:string/config_defaultContextualSearchPackageName so SystemServer starts
+#      ContextualSearchManagerService natively on Android 15+/17 (prevents MiuiHome CTS crash).
+RRO_APK="$MODDIR/files/HyperOSContextualSearchOverlay.apk"
+if [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ] && [ -f "$RRO_APK" ] && [ -d "/vendor/overlay" ]; then
+  OVL_VEND="$MODDIR/overlay_vendor"
+  mkdir -p "$OVL_VEND"
+  umount -l "$OVL_VEND" 2>/dev/null || true
+  if mount -t tmpfs -o mode=0755,size=512k tmpfs "$OVL_VEND" 2>/dev/null; then
+    cp -f "$RRO_APK" "$OVL_VEND/HyperOSContextualSearchOverlay.apk"
+    chmod 0755 "$OVL_VEND"
+    chmod 0644 "$OVL_VEND/HyperOSContextualSearchOverlay.apk"
+    chcon u:object_r:vendor_overlay_file:s0 "$OVL_VEND" "$OVL_VEND/HyperOSContextualSearchOverlay.apk" 2>/dev/null
+    if ! mount -t overlay -o "ro,lowerdir=${OVL_VEND}:/vendor/overlay" overlay /vendor/overlay 2>/dev/null; then
+      umount -l "$OVL_VEND" 2>/dev/null || true
+    fi
+  fi
+fi
+
 # 2. Mount patched libhyper_os_system_public.so (+ native MiuiHome hook via RO overlay)
 OVERLAY_MOUNTED=0
 SRC3_BASE="$MODDIR/files/libhyper_os_system_public.so"
@@ -56,7 +75,7 @@ SRC3_HOOK="$MODDIR/files/libhyper_os_system_public_gemini.so"
 HOOK_SO="$MODDIR/files/libhyperos_gemini_hook.so"
 TGT3="/system_ext/lib64/libhyper_os_system_public.so"
 
-if { [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; } && \
+if { [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ] || [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; } && \
    [ -f "$SRC3_HOOK" ] && [ -f "$HOOK_SO" ] && [ -f "$TGT3" ]; then
   # Android /data (f2fs casefold) cannot be used directly as overlayfs lowerdir;
   # stage the two tiny (~120KB) libraries on a 2MB tmpfs first.
@@ -78,12 +97,14 @@ if { [ "$ENABLE_ASK_GEMINI" = "1" ] || [ -n "$SWIPE_UP_SEARCH_APP" ]; } && \
   fi
 
   if [ -n "$RESETPROP" ]; then
+    "$RESETPROP" ro.hyperos.home_discover "${ENABLE_GOOGLE_HOME_DISCOVER:-1}"
+    "$RESETPROP" ro.hyperos.ask_gemini_enable "${ENABLE_ASK_GEMINI:-1}"
     "$RESETPROP" ro.hyperos.ask_gemini_mode "${ASK_GEMINI_MODE:-overlay}"
     "$RESETPROP" ro.hyperos.swipe_up_search "${SWIPE_UP_SEARCH_APP}"
   fi
 fi
 
-# Fallback (or when ENABLE_ASK_GEMINI=0): plain single-file bind mount for Google Discover
+# Fallback (or when hook library is missing): plain single-file bind mount for Google Discover
 if [ "$OVERLAY_MOUNTED" -eq 0 ] && [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ]; then
   if [ -f "$SRC3_BASE" ] && [ -f "$TGT3" ]; then
     chmod 0644 "$SRC3_BASE"

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.1
+- **Fix Native Circle to Search (Nav Bar Long-Press Crash on Android 17 CN ROM):**
+  - Added an open-source, pure-AOSP static RRO overlay (`overlay/` → `HyperOSContextualSearchOverlay.apk`, compiled with `aapt2` and v2-signed in pure Python by `overlay/build_rro.py`, zero proprietary binaries) mounted systemlessly onto `/vendor/overlay` via `tmpfs`-backed read-only `overlayfs` in `post-fs-data.sh`.
+  - Overrides `android:string/config_defaultContextualSearchPackageName` (`0x010402d5`) to `com.google.android.googlequicksearchbox` so `SystemServer.startOtherServices()` starts `ContextualSearchManagerService` natively at boot — eliminating the `missing service: contextual_search: NAME_NOT_FOUND` Rust panic in `com.miui.home` (`circle_to_search_helper::invoke`) when long-pressing the navigation bar.
+  - Automatically re-enables Google App's `ContextualSearchServiceEntrypoint` component in `service.sh` and adds live `ContextualSearchManagerService` & RRO diagnostics to `action.sh`.
+- **Fix Google Discover (-1 Leftmost Screen) Without Breaking Rear Screen / Camera:**
+  - Extended `native/ask_gemini_hook.c` with a `__system_property_get` GOT hook in `libhyper_os_sys.dylib.so`, `libapp_launcher.so`, and `libhyper_os_flutter.so` that spoofs `ro.product.mod_device` → `<device>_global` **strictly inside `com.miui.home` only** (controlled by `ro.hyperos.home_discover`).
+  - Fixes Flutter/Dart's `Not international build, skip registration` check so `GoogleOverlaySwipeController` registers and swiping right on the leftmost home screen smoothly opens Google Discover (`GoogleDiscoverWindow`), while keeping system-wide `ro.product.mod_device` untouched for the Xiaomi 17 Pro rear screen (`com.xiaomi.subscreencenter`) and Leica Camera.
+  - Also sets `switch_personal_assistant_google=1` in `service.sh` and adds independent `ro.hyperos.ask_gemini_enable` / `ro.hyperos.home_discover` runtime toggles.
+
 ## v1.2.0
 - **Unified Swipe-Up Search — Google Web + Local On-Device Search (`SWIPE_UP_SEARCH_APP`):**
   - Extended `native/ask_gemini_hook.c` with a `Scene_start_activity` GOT hook in `libapp_launcher.so` that intercepts Home screen swipe-up global search (`GLOBAL_SEARCH` / `GoogleAppGlobalSearchImplicitGateway`, while preserving direct Google App icon taps) and redirects it to any unified local+Google search app configured via `SWIPE_UP_SEARCH_APP` in `config.prop` (default: **Pixel Search** `rk.android.app.pixelsearch`).

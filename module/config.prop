@@ -41,13 +41,39 @@ ASK_GEMINI_MODE=overlay
 #    - Set empty ("") to keep default Google Search.
 SWIPE_UP_SEARCH_APP=rk.android.app.pixelsearch
 
-# 6. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
+# 6. Xiaomi HyperIsland (Super Island) Upgrade & Optimization
+#    - Unlocks Global & VN app whitelists via systemless /vendor/overlay RROs
+#      (miui.systemui.plugin + com.android.systemui, zero APK tampering, zero LSPosed)
+#    - Expands Media Island & drag-to-MiniWindow support (YouTube Music, YouTube,
+#      Spotify, Mochi Music, SoundCloud, Tidal, Deezer, VLC, Poweramp...)
+#    - Extends paused Media Island timeout & auto-grants Android 17 Live Updates
+#      (POST_PROMOTED_NOTIFICATIONS) to supported Global/VN apps
+#    - ENABLE_HYPERISLAND_RRO: 1 = mount HyperIsland whitelist RROs in /vendor/overlay
+#    - HYPERISLAND_GLOW_SHADER: [EXPERIMENTAL] 1 = force GPU IslandGlowShader (0 = stock, recommended)
+#    - HYPERISLAND_REDUCE_DEBUG_OVERHEAD: [EXPERIMENTAL] 1 = override feature.island.debug=false (0 = stock)
+#    - HYPERISLAND_MEDIA_TIMEOUT_MS: [OPTIONAL] custom Media Island timeout override (0 = stock/RRO)
+#    - ISLAND_BRIDGE_MODE:
+#        "auto"        = built-in event-driven HyperIsland Bridge (auto-yields if HyperBridge is active)
+#        "builtin"     = always use built-in HyperIsland Bridge (Maps/Vietmap/Waze/Gemini Live/OTT Calls/Downloads)
+#        "hyperbridge" = only whitelist & empower com.d4viddf.hyperbridge (disable built-in bridge)
+#        "off"         = disable notification bridge (keep RRO whitelists & native Live Updates)
+#    - ISLAND_BRIDGE_APPS: optional comma-separated extra package names for built-in bridge
+ENABLE_HYPERISLAND_UPGRADE=1
+ENABLE_HYPERISLAND_RRO=1
+ENABLE_HYPERISLAND_LIVE_UPDATES=1
+HYPERISLAND_GLOW_SHADER=0
+HYPERISLAND_REDUCE_DEBUG_OVERHEAD=0
+HYPERISLAND_MEDIA_TIMEOUT_MS=0
+ISLAND_BRIDGE_MODE=auto
+ISLAND_BRIDGE_APPS=
+
+# 7. [OPTIONAL / ADVANCED] Spoof ro.product.mod_device to <device>_global
 #    - Needed by HyperOS 4 Flutter UI (libapp.so) to render the native bottom Google Search Bar widget
 #    - WARNING: System-wide property read by some OEM apps (e.g. rear screen / camera).
 #      Disabled (0) by default for maximum safety; set 1 after verifying on your device.
 ENABLE_MOD_DEVICE_GLOBAL=0
 
-# 5. [OPTIONAL] Safe CN ROM Debloat (runs once on boot after unlock, creates backup & restore script)
+# 8. [OPTIONAL] Safe CN ROM Debloat (runs once on boot after unlock, creates backup & restore script)
 #    - Tier 1: Ads (MSA), Analytics, Telemetry, CN Bloatware, CN Pay/TSM, CN Keyboards
 #      (automatically skips Chinese keyboards unless an alternative IME like Gboard is enabled!)
 #    - Tier 2: Disables (reversible) XiaoAI ecosystem, Mi Browser, App Vault, CleanMaster, GreenGuard
@@ -55,6 +81,6 @@ ENABLE_MOD_DEVICE_GLOBAL=0
 ENABLE_DEBLOAT_TIER1=0
 ENABLE_DEBLOAT_TIER2=0
 
-# 6. [OPTIONAL] Disable HyperOS System OTA Updates (recommended for rooted devices)
+# 9. [OPTIONAL] Disable HyperOS System OTA Updates (recommended for rooted devices)
 #    - Removes com.android.updater for user 0 & disables auto-OTA system flags
 ENABLE_DISABLE_OTA=0

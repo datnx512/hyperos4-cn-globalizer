@@ -5,8 +5,8 @@
 SKIPUNZIP=0
 
 ui_print "========================================================"
-ui_print "  HyperOS 4 CN Globalizer (v1.2.1)"
-ui_print "  Gemini Live + Ask Gemini + Unified Search + CTS + Discover"
+ui_print "  HyperOS 4 CN Globalizer (v1.3.0)"
+ui_print "  Gemini Live + Ask Gemini + HyperIsland + CTS + Discover"
 ui_print "========================================================"
 
 # 1. Verify ARM64 architecture
@@ -29,6 +29,13 @@ if [ -f "$OLD_MOD/config.prop" ]; then
   fi
   if ! grep -q "^SWIPE_UP_SEARCH_APP=" "$MODPATH/config.prop" 2>/dev/null; then
     printf '\n# Added in v1.2.0: Unified Swipe-Up Search (Google + Local)\nSWIPE_UP_SEARCH_APP=rk.android.app.pixelsearch\n' >> "$MODPATH/config.prop"
+  fi
+  if ! grep -q "^ENABLE_HYPERISLAND_UPGRADE=" "$MODPATH/config.prop" 2>/dev/null; then
+    printf '\n# Added in v1.3.0: Xiaomi HyperIsland Upgrade & Live Updates\nENABLE_HYPERISLAND_UPGRADE=1\nENABLE_HYPERISLAND_RRO=1\nENABLE_HYPERISLAND_LIVE_UPDATES=1\nHYPERISLAND_GLOW_SHADER=0\nHYPERISLAND_REDUCE_DEBUG_OVERHEAD=0\nHYPERISLAND_MEDIA_TIMEOUT_MS=0\nISLAND_BRIDGE_MODE=auto\nISLAND_BRIDGE_APPS=\n' >> "$MODPATH/config.prop"
+  elif ! grep -q "^ENABLE_HYPERISLAND_RRO=" "$MODPATH/config.prop" 2>/dev/null; then
+    # Migrate early v1.3.0 test configs to bootloop-safe defaults
+    sed -i 's/^HYPERISLAND_GLOW_SHADER=1$/HYPERISLAND_GLOW_SHADER=0/; s/^HYPERISLAND_REDUCE_DEBUG_OVERHEAD=1$/HYPERISLAND_REDUCE_DEBUG_OVERHEAD=0/; s/^HYPERISLAND_MEDIA_TIMEOUT_MS=600000$/HYPERISLAND_MEDIA_TIMEOUT_MS=0/' "$MODPATH/config.prop" 2>/dev/null
+    printf 'ENABLE_HYPERISLAND_RRO=1\n' >> "$MODPATH/config.prop"
   fi
 fi
 

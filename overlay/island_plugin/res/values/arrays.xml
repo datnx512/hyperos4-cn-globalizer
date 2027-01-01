@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ================================================================== -->
+    <!-- HyperOS 4 CN Globalizer - MIUISystemUIPlugin HyperIsland RRO       -->
+    <!-- Preserves 100% of stock Xiaomi packages and adds Global & VN apps. -->
+    <!-- ================================================================== -->
+
+    <!-- Focus Notification / HyperIsland allowed packages (stock 31 + Global/VN) -->
+    <string-array name="config_canShowFocusPackages">
+        <!-- Stock Xiaomi / CN packages -->
+        <item>com.autonavi.minimap</item>
+        <item>com.sankuai.meituan</item>
+        <item>com.sankuai.meituan.takeoutnew</item>
+        <item>me.ele</item>
+        <item>com.eg.android.AlipayGphone</item>
+        <item>com.xiaomi.smarthome</item>
+        <item>com.android.calendar</item>
+        <item>com.xiaomi.calendar</item>
+        <item>com.android.soundrecorder</item>
+        <item>com.android.deskclock</item>
+        <item>com.android.mms</item>
+        <item>com.android.settings</item>
+        <item>com.android.incallui</item>
+        <item>com.android.server.telecom</item>
+        <item>com.miui.personalassistant</item>
+        <item>com.xiaomi.xmsf</item>
+        <item>com.xiaomi.mipushdemo</item>
+        <item>com.miui.securitycenter</item>
+        <item>com.dianping.v1</item>
+        <item>com.jingyao.easybike</item>
+        <item>com.xiaoai.aireco</item>
+        <item>com.sdu.didi.psnger</item>
+        <item>com.cainiao.wireless</item>
+        <item>com.mi.health</item>
+        <item>com.miui.weather2</item>
+        <item>com.mipay.wallet</item>
+        <item>com.android.keyguard</item>
+        <item>com.miui.guardprovider</item>
+        <item>com.miui.mishare.connectivity</item>
+        <item>miui.systemui.plugin</item>
+        <item>com.miui.voiceassist</item>
+        <!-- HyperIsland Bridges (built-in + HyperBridge) -->
+        <item>com.hyperos4.cn.globalizer.islandbridge</item>
+        <item>com.d4viddf.hyperbridge</item>
+        <!-- Google / Gemini / System Global -->
+        <item>com.google.android.googlequicksearchbox</item>
+        <item>com.google.android.apps.bard</item>
+        <item>com.google.android.deskclock</item>
+        <item>com.google.android.dialer</item>
+        <item>com.google.android.calendar</item>
+        <item>com.android.chrome</item>
+        <item>com.android.vending</item>
+        <item>com.android.providers.downloads</item>
+        <item>com.android.providers.downloads.ui</item>
+        <!-- Navigation, Ride-hailing & Delivery (Global & Vietnam) -->
+        <item>com.google.android.apps.maps</item>
+        <item>vn.vietmap.live</item>
+        <item>com.waze</item>
+        <item>com.grabtaxi.passenger</item>
+        <item>com.gsm.customer</item>
+        <item>xyz.be.customer</item>
+        <item>com.shopee.vn</item>
+        <item>com.foody.vn.activity</item>
+        <item>com.ubercab</item>
+        <item>com.ubercab.eats</item>
+        <!-- OTT Messaging & Calls -->
+        <item>com.zing.zalo</item>
+        <item>org.telegram.messenger</item>
+        <item>com.facebook.orca</item>
+        <item>com.whatsapp</item>
+        <item>com.discord</item>
+        <item>com.viber.voip</item>
+        <item>jp.naver.line.android</item>
+        <!-- Media & Audio -->
+        <item>com.spotify.music</item>
+        <item>com.google.android.apps.youtube.music</item>
+        <item>com.google.android.youtube</item>
+        <item>com.apple.android.music</item>
+        <item>com.mochy.mochymusic</item>
+        <item>com.soundcloud.android</item>
+        <item>com.aspiro.tidal</item>
+        <item>deezer.android.app</item>
+        <item>com.zing.mp3</item>
+        <item>com.nhaccuatui</item>
+        <item>org.videolan.vlc</item>
+        <item>com.maxmpz.audioplayer</item>
+        <item>au.com.shiftyjelly.pocketcasts</item>
+    </string-array>
+
+    <!-- Custom Focus Notification templates (stock 13 + Bridges + Google/Gemini) -->
+    <string-array name="config_canShowCustomFocusPackages">
+        <item>com.android.incallui</item>
+        <item>com.miui.personalassistant</item>
+        <item>com.android.keyguard</item>
+        <item>com.xiaoai.aireco</item>
+        <item>com.miui.mishare.connectivity</item>
+        <item>com.android.updater</item>
+        <item>com.xiaomi.aicr</item>
+        <item>com.xiaomi.incallui</item>
+        <item>com.miui.securitycenter</item>
+        <item>com.miui.tsmclient</item>
+        <item>com.xiaomi.mihomemanager</item>
+        <item>com.xiaomi.voiceassistant</item>
+        <item>com.miui.voiceassist</item>
+        <item>com.hyperos4.cn.globalizer.islandbridge</item>
+        <item>com.d4viddf.hyperbridge</item>
+        <item>com.google.android.googlequicksearchbox</item>
+        <item>com.google.android.apps.bard</item>
+    </string-array>
+
+    <!-- Media Island drag-to-MiniWindow whitelist (stock 10 + Global/VN media players) -->
+    <string-array name="config_dynamic_island_miniwindow_media_whitelist">
+        <item>com.miui.player</item>
+        <item>com.netease.cloudmusic</item>
+        <item>com.tencent.qqmusic</item>
+        <item>com.kugou.android.lite</item>
+        <item>cn.kuwo.player</item>
+        <item>com.kugou.android</item>
+        <item>com.ximalaya.ting.android</item>
+        <item>com.miui.fm</item>
+        <item>com.apple.android.music</item>
+        <item>com.spotify.music</item>
+        <!-- Global & VN media players -->
+        <item>com.google.android.apps.youtube.music</item>
+        <item>com.google.android.youtube</item>
+        <item>app.revanced.android.youtube</item>
+        <item>app.revanced.android.apps.youtube.music</item>
+        <item>com.mochy.mochymusic</item>
+        <item>com.soundcloud.android</item>
+        <item>com.aspiro.tidal</item>
+        <item>deezer.android.app</item>
+        <item>com.amazon.mp3</item>
+        <item>com.zing.mp3</item>
+        <item>com.nhaccuatui</item>
+        <item>org.videolan.vlc</item>
+        <item>com.maxmpz.audioplayer</item>
+        <item>au.com.shiftyjelly.pocketcasts</item>
+        <item>com.audible.application</item>
+    </string-array>
+
+    <!-- Keep Android 16/17 Live Updates blacklist empty -->
+    <string-array name="config_dynamic_island_live_update_blacklist" />
+
+    <!-- High-priority immersive islands (stock 5 + Google Clock + OTT Calls) -->
+    <string-array name="immerse_island_high_priority_apps">
+        <item>com.android.incallui</item>
+        <item>com.xiaomi.incallui</item>
+        <item>com.os.callservice</item>
+        <item>com.android.deskclock</item>
+        <item>com.google.android.dialer</item>
+        <item>com.google.android.deskclock</item>
+        <item>com.zing.zalo</item>
+        <item>org.telegram.messenger</item>
+        <item>com.facebook.orca</item>
+        <item>com.whatsapp</item>
+    </string-array>
+
+    <!-- Packages allowed to subscribe to HyperIsland state callbacks -->
+    <string-array name="island_state_callback_packages">
+        <item>com.miui.voiceassist</item>
+        <item>com.google.android.googlequicksearchbox</item>
+        <item>com.google.android.apps.bard</item>
+        <item>com.hyperos4.cn.globalizer.islandbridge</item>
+        <item>com.d4viddf.hyperbridge</item>
+    </string-array>
+</resources>

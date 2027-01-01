@@ -110,17 +110,42 @@ for i in range(e_shnum):
 PYEOF
 fi
 
-# Build open-source ContextualSearch RRO overlay APK (if source present)
+# Build open-source RRO overlay APKs (ContextualSearch + HyperIsland)
 RRO_APK=""
+ISLAND_PLUGIN_RRO=""
+ISLAND_SYSUI_RRO=""
 if [ -f "$ROOT_DIR/overlay/build_rro.py" ]; then
   RRO_APK="$BUILD_DIR/HyperOSContextualSearchOverlay.apk"
   rm -f "$RRO_APK"
   echo "Building open-source ContextualSearch RRO APK..."
   python3 "$ROOT_DIR/overlay/build_rro.py" "$RRO_APK"
+
+  if [ -d "$ROOT_DIR/overlay/island_plugin" ]; then
+    ISLAND_PLUGIN_RRO="$BUILD_DIR/HyperOSIslandPluginOverlay.apk"
+    rm -f "$ISLAND_PLUGIN_RRO"
+    echo "Building open-source HyperIsland Plugin RRO APK..."
+    python3 "$ROOT_DIR/overlay/build_rro.py" --src-dir "$ROOT_DIR/overlay/island_plugin" "$ISLAND_PLUGIN_RRO"
+  fi
+
+  if [ -d "$ROOT_DIR/overlay/island_systemui" ]; then
+    ISLAND_SYSUI_RRO="$BUILD_DIR/HyperOSIslandSystemUIOverlay.apk"
+    rm -f "$ISLAND_SYSUI_RRO"
+    echo "Building open-source HyperIsland SystemUI RRO APK..."
+    python3 "$ROOT_DIR/overlay/build_rro.py" --src-dir "$ROOT_DIR/overlay/island_systemui" "$ISLAND_SYSUI_RRO"
+  fi
+fi
+
+# Build open-source Universal Notification -> HyperIsland Bridge APK
+BRIDGE_APK=""
+if [ -f "$ROOT_DIR/bridge/build_bridge.py" ]; then
+  BRIDGE_APK="$BUILD_DIR/HyperOSIslandBridge.apk"
+  rm -f "$BRIDGE_APK"
+  echo "Building open-source HyperIsland Bridge APK..."
+  python3 "$ROOT_DIR/bridge/build_bridge.py" "$BRIDGE_APK"
 fi
 
 # Package deterministically using Python zipfile with explicit Unix file modes
-python3 - "$MOD_DIR" "$OUT_ZIP" "$HOOK_SO" "${RRO_APK:-}" <<'PYEOF'
+python3 - "$MOD_DIR" "$OUT_ZIP" "$HOOK_SO" "${RRO_APK:-}" "${ISLAND_PLUGIN_RRO:-}" "${ISLAND_SYSUI_RRO:-}" "${BRIDGE_APK:-}" <<'PYEOF'
 import os
 import sys
 import zipfile
@@ -129,6 +154,9 @@ mod_dir = sys.argv[1]
 out_zip = sys.argv[2]
 hook_so = sys.argv[3]
 rro_apk = sys.argv[4] if len(sys.argv) > 4 else ""
+island_plugin_rro = sys.argv[5] if len(sys.argv) > 5 else ""
+island_sysui_rro = sys.argv[6] if len(sys.argv) > 6 else ""
+bridge_apk = sys.argv[7] if len(sys.argv) > 7 else ""
 
 exec_names = {
     "update-binary",
@@ -152,11 +180,16 @@ for root, dirs, files in os.walk(mod_dir):
         rel = os.path.relpath(full, mod_dir).replace(os.sep, "/")
         entries.append((full, rel, fname))
 
-if hook_so and os.path.isfile(hook_so):
-    entries.append((hook_so, "files/libhyperos_gemini_hook.so", "libhyperos_gemini_hook.so"))
-
-if rro_apk and os.path.isfile(rro_apk):
-    entries.append((rro_apk, "files/HyperOSContextualSearchOverlay.apk", "HyperOSContextualSearchOverlay.apk"))
+extra_files = [
+    (hook_so, "files/libhyperos_gemini_hook.so", "libhyperos_gemini_hook.so"),
+    (rro_apk, "files/HyperOSContextualSearchOverlay.apk", "HyperOSContextualSearchOverlay.apk"),
+    (island_plugin_rro, "files/HyperOSIslandPluginOverlay.apk", "HyperOSIslandPluginOverlay.apk"),
+    (island_sysui_rro, "files/HyperOSIslandSystemUIOverlay.apk", "HyperOSIslandSystemUIOverlay.apk"),
+    (bridge_apk, "files/HyperOSIslandBridge.apk", "HyperOSIslandBridge.apk"),
+]
+for src_path, rel_path, base_name in extra_files:
+    if src_path and os.path.isfile(src_path):
+        entries.append((src_path, rel_path, base_name))
 
 with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
     for full, rel, fname in entries:

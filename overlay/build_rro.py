@@ -217,8 +217,8 @@ def align_and_repack_apk(src_apk: str, dst_apk: str):
     with open(dst_apk, "wb") as out:
         central_dir = bytearray()
         for fname, data, comp_type in items:
-            # resources.arsc MUST be stored uncompressed and 4-byte aligned on Android 11+
-            if fname == "resources.arsc":
+            # resources.arsc and *.dex MUST be stored uncompressed and 4-byte aligned on Android 11+
+            if fname == "resources.arsc" or fname.endswith(".dex"):
                 comp_type = zipfile.ZIP_STORED
             if comp_type == zipfile.ZIP_STORED:
                 comp_data = data
@@ -380,13 +380,15 @@ def sign_apk_v2(apk_path: str):
         out.write(eocd)
 
 
-def main():
-    if len(sys.argv) != 2:
-        print(f"Usage: {sys.argv[0]} <output_apk_path>", file=sys.stderr)
-        sys.exit(1)
-
-    out_apk = os.path.abspath(sys.argv[1])
+def build_rro(src_dir: str, out_apk: str):
+    src_dir = os.path.abspath(src_dir)
+    out_apk = os.path.abspath(out_apk)
     os.makedirs(os.path.dirname(out_apk), exist_ok=True)
+
+    manifest = os.path.join(src_dir, "AndroidManifest.xml")
+    res_dir = os.path.join(src_dir, "res")
+    if not os.path.isfile(manifest) or not os.path.isdir(res_dir):
+        raise RuntimeError(f"Invalid RRO source directory: {src_dir}")
 
     aapt2 = find_aapt2()
     framework_jar = find_framework_jar()
@@ -396,7 +398,7 @@ def main():
         unaligned = os.path.join(tmp, "unaligned.apk")
 
         subprocess.run(
-            [aapt2, "compile", "-o", res_zip, os.path.join(OVERLAY_DIR, "res", "values", "config.xml")],
+            [aapt2, "compile", "--dir", res_dir, "-o", res_zip],
             check=True,
         )
         subprocess.run(
@@ -408,7 +410,7 @@ def main():
                 "-I",
                 framework_jar,
                 "--manifest",
-                os.path.join(OVERLAY_DIR, "AndroidManifest.xml"),
+                manifest,
                 "--min-sdk-version",
                 "34",
                 "--target-sdk-version",
@@ -424,6 +426,21 @@ def main():
         sign_apk_v2(out_apk)
 
     print(f"Built & v2-signed RRO APK -> {out_apk} ({os.path.getsize(out_apk)} bytes)")
+
+
+def main():
+    args = sys.argv[1:]
+    src_dir = OVERLAY_DIR
+    if len(args) == 3 and args[0] == "--src-dir":
+        src_dir = args[1]
+        out_apk = args[2]
+    elif len(args) == 1:
+        out_apk = args[0]
+    else:
+        print(f"Usage: {sys.argv[0]} [--src-dir <dir>] <output_apk_path>", file=sys.stderr)
+        sys.exit(1)
+
+    build_rro(src_dir, out_apk)
 
 
 if __name__ == "__main__":

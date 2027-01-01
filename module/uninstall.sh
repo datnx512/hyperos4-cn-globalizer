@@ -24,3 +24,27 @@ settings put system long_press_power_key launch_voice_assistant >/dev/null 2>&1
 settings put system long_press_home_key none >/dev/null 2>&1
 settings put system switch_personal_assistant personal_assistant_miui >/dev/null 2>&1
 settings put secure switch_personal_assistant personal_assistant_miui >/dev/null 2>&1
+
+# 4. Remove built-in HyperIsland Bridge from enabled_notification_listeners (preserve others)
+BRIDGE_COMP="com.hyperos4.cn.globalizer.islandbridge/com.hyperos4.cn.globalizer.islandbridge.IslandBridgeService"
+CUR_LISTENERS=$(settings get secure enabled_notification_listeners 2>/dev/null | tr -d '\r\n')
+case ":$CUR_LISTENERS:" in
+  *":$BRIDGE_COMP:"*)
+    NEW_LISTENERS=""
+    OLD_IFS="$IFS"
+    IFS=':'
+    for item in $CUR_LISTENERS; do
+      [ -z "$item" ] && continue
+      [ "$item" = "$BRIDGE_COMP" ] && continue
+      if [ -z "$NEW_LISTENERS" ]; then
+        NEW_LISTENERS="$item"
+      else
+        NEW_LISTENERS="${NEW_LISTENERS}:${item}"
+      fi
+    done
+    IFS="$OLD_IFS"
+    settings put secure enabled_notification_listeners "$NEW_LISTENERS" >/dev/null 2>&1
+    ;;
+esac
+cmd notification disallow_listener "$BRIDGE_COMP" >/dev/null 2>&1
+pm uninstall --user 0 com.hyperos4.cn.globalizer.islandbridge >/dev/null 2>&1 || true

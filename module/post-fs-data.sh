@@ -12,6 +12,14 @@ ENABLE_GOOGLE_HOME_DISCOVER=1
 ENABLE_ASK_GEMINI=1
 ASK_GEMINI_MODE=overlay
 SWIPE_UP_SEARCH_APP="rk.android.app.pixelsearch"
+ENABLE_HYPERISLAND_UPGRADE=1
+ENABLE_HYPERISLAND_RRO=1
+ENABLE_HYPERISLAND_LIVE_UPDATES=1
+HYPERISLAND_GLOW_SHADER=0
+HYPERISLAND_REDUCE_DEBUG_OVERHEAD=0
+HYPERISLAND_MEDIA_TIMEOUT_MS=0
+ISLAND_BRIDGE_MODE=auto
+ISLAND_BRIDGE_APPS=""
 ENABLE_MOD_DEVICE_GLOBAL=0
 
 [ -f "$MODDIR/config.prop" ] && . "$MODDIR/config.prop"
@@ -49,23 +57,46 @@ if [ "$ENABLE_GEMINI_LIVE" = "1" ] || [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ]; then
   fi
 fi
 
-# 1.5. Mount ContextualSearch RRO overlay in /vendor/overlay
-#      Sets android:string/config_defaultContextualSearchPackageName so SystemServer starts
-#      ContextualSearchManagerService natively on Android 15+/17 (prevents MiuiHome CTS crash).
+# 1.5. Mount static RRO overlays in /vendor/overlay (plain EROFS on HyperOS 4; /product/overlay
+#      is already a Xiaomi mi_ext/mi_product overlayfs so stacking on /vendor/overlay avoids
+#      nested-overlayfs EINVAL while keeping zero resource conflicts with /product/overlay).
 RRO_APK="$MODDIR/files/HyperOSContextualSearchOverlay.apk"
-if [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ] && [ -f "$RRO_APK" ] && [ -d "/vendor/overlay" ]; then
+ISLAND_PLUGIN_RRO="$MODDIR/files/HyperOSIslandPluginOverlay.apk"
+ISLAND_SYSUI_RRO="$MODDIR/files/HyperOSIslandSystemUIOverlay.apk"
+NEED_VENDOR_OVL=0
+if [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ] && [ -f "$RRO_APK" ]; then
+  NEED_VENDOR_OVL=1
+fi
+if [ "$ENABLE_HYPERISLAND_UPGRADE" = "1" ] && [ "$ENABLE_HYPERISLAND_RRO" = "1" ] && \
+   { [ -f "$ISLAND_PLUGIN_RRO" ] || [ -f "$ISLAND_SYSUI_RRO" ]; }; then
+  NEED_VENDOR_OVL=1
+fi
+
+if [ "$NEED_VENDOR_OVL" = "1" ] && [ -d "/vendor/overlay" ]; then
   OVL_VEND="$MODDIR/overlay_vendor"
   mkdir -p "$OVL_VEND"
   umount -l "$OVL_VEND" 2>/dev/null || true
-  if mount -t tmpfs -o mode=0755,size=512k tmpfs "$OVL_VEND" 2>/dev/null; then
-    cp -f "$RRO_APK" "$OVL_VEND/HyperOSContextualSearchOverlay.apk"
+  if mount -t tmpfs -o mode=0755,size=1m tmpfs "$OVL_VEND" 2>/dev/null; then
+    if [ "$ENABLE_CIRCLE_TO_SEARCH" = "1" ] && [ -f "$RRO_APK" ]; then
+      cp -f "$RRO_APK" "$OVL_VEND/HyperOSContextualSearchOverlay.apk"
+    fi
+    if [ "$ENABLE_HYPERISLAND_UPGRADE" = "1" ] && [ "$ENABLE_HYPERISLAND_RRO" = "1" ]; then
+      [ -f "$ISLAND_PLUGIN_RRO" ] && cp -f "$ISLAND_PLUGIN_RRO" "$OVL_VEND/HyperOSIslandPluginOverlay.apk"
+      [ -f "$ISLAND_SYSUI_RRO" ] && cp -f "$ISLAND_SYSUI_RRO" "$OVL_VEND/HyperOSIslandSystemUIOverlay.apk"
+    fi
     chmod 0755 "$OVL_VEND"
-    chmod 0644 "$OVL_VEND/HyperOSContextualSearchOverlay.apk"
-    chcon u:object_r:vendor_overlay_file:s0 "$OVL_VEND" "$OVL_VEND/HyperOSContextualSearchOverlay.apk" 2>/dev/null
+    chmod 0644 "$OVL_VEND"/*.apk 2>/dev/null
+    chcon u:object_r:vendor_overlay_file:s0 "$OVL_VEND" "$OVL_VEND"/*.apk 2>/dev/null
     if ! mount -t overlay -o "ro,lowerdir=${OVL_VEND}:/vendor/overlay" overlay /vendor/overlay 2>/dev/null; then
       umount -l "$OVL_VEND" 2>/dev/null || true
     fi
   fi
+fi
+
+# 1.6. Safe custom bridge config props (never touch system persist/debug/shader props at early boot)
+if [ "$ENABLE_HYPERISLAND_UPGRADE" = "1" ] && [ -n "$RESETPROP" ]; then
+  "$RESETPROP" ro.hyperos.island_bridge_mode "${ISLAND_BRIDGE_MODE:-auto}"
+  "$RESETPROP" ro.hyperos.island_bridge_apps "${ISLAND_BRIDGE_APPS}"
 fi
 
 # 2. Mount patched libhyper_os_system_public.so (+ native MiuiHome hook via RO overlay)

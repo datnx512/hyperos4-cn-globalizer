@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ================================================================== -->
+    <!-- HyperOS 4 CN Globalizer - MiuiSystemUI HyperIsland RRO             -->
+    <!-- Preserves 100% of stock Xiaomi packages and adds Global & VN apps. -->
+    <!-- ================================================================== -->
+
+    <!-- Media Focus / HyperIsland allowed media players (stock 40 + Global/VN) -->
+    <string-array name="config_support_block_media_focus_list">
+        <!-- Stock 40 packages -->
+        <item>com.miui.player</item>
+        <item>com.netease.cloudmusic</item>
+        <item>com.luna.music</item>
+        <item>com.tencent.qqmusic</item>
+        <item>com.kugou.android.lite</item>
+        <item>cn.kuwo.player</item>
+        <item>com.kugou.android</item>
+        <item>com.xs.fm.lite</item>
+        <item>com.xs.fm</item>
+        <item>cn.wenyu.bodian</item>
+        <item>com.ximalaya.ting.android</item>
+        <item>com.miui.fm</item>
+        <item>com.apple.android.music</item>
+        <item>com.spotify.music</item>
+        <item>com.google.android.apps.youtube.music</item>
+        <item>app.podcast.cosmos</item>
+        <item>cn.missevan</item>
+        <item>io.dushu.fandengreader</item>
+        <item>com.shinyv.cnr</item>
+        <item>com.psyone.brainmusic</item>
+        <item>com.yibasan.lizhifm</item>
+        <item>com.tencent.weread</item>
+        <item>com.dragon.read</item>
+        <item>com.kmxs.reader</item>
+        <item>com.qidian.QDReader</item>
+        <item>com.eggflower.read</item>
+        <item>com.shuqi.controller</item>
+        <item>com.woodleaves.read</item>
+        <item>bubei.tingshu</item>
+        <item>com.zhihu.vip.android</item>
+        <item>com.ximalaya.ting.lite</item>
+        <item>com.jd.app.reader</item>
+        <item>com.yueyou.adreader</item>
+        <item>com.shazam.android</item>
+        <item>com.amazon.mp3</item>
+        <item>deezer.android.app</item>
+        <item>com.aspiro.tidal</item>
+        <item>com.tencent.ibg.joox</item>
+        <item>com.skysoft.kkbox.android</item>
+        <item>fm.jewishmusic.application</item>
+        <!-- Additional Global & VN Media / Audio / Video players -->
+        <item>com.google.android.youtube</item>
+        <item>app.revanced.android.youtube</item>
+        <item>app.revanced.android.apps.youtube.music</item>
+        <item>com.mochy.mochymusic</item>
+        <item>com.soundcloud.android</item>
+        <item>com.zing.mp3</item>
+        <item>com.nhaccuatui</item>
+        <item>org.videolan.vlc</item>
+        <item>com.maxmpz.audioplayer</item>
+        <item>au.com.shiftyjelly.pocketcasts</item>
+        <item>com.audible.application</item>
+        <item>org.telegram.messenger</item>
+        <item>com.miui.video</item>
+        <item>com.mxtech.videoplayer.ad</item>
+        <item>com.mxtech.videoplayer.pro</item>
+    </string-array>
+
+    <!-- Extended pause timeout on HyperIsland for Media players (stock 3 + Global/VN) -->
+    <string-array name="config_extra_timeout_media_whitelist">
+        <item>com.kugou.android</item>
+        <item>com.miui.player</item>
+        <item>com.luna.music</item>
+        <item>com.spotify.music</item>
+        <item>com.google.android.apps.youtube.music</item>
+        <item>com.apple.android.music</item>
+        <item>com.mochy.mochymusic</item>
+        <item>com.google.android.youtube</item>
+        <item>app.revanced.android.youtube</item>
+        <item>app.revanced.android.apps.youtube.music</item>
+        <item>com.soundcloud.android</item>
+        <item>com.aspiro.tidal</item>
+        <item>deezer.android.app</item>
+        <item>com.zing.mp3</item>
+        <item>com.nhaccuatui</item>
+        <item>org.videolan.vlc</item>
+        <item>com.maxmpz.audioplayer</item>
+        <item>au.com.shiftyjelly.pocketcasts</item>
+    </string-array>
+
+    <!-- Global Focus Notification whitelist (stock 2 + Global/Bridges) -->
+    <string-array name="config_support_block_focus_global_list">
+        <item>com.android.deskclock</item>
+        <item>com.xiaomi.calendar</item>
+        <item>com.google.android.deskclock</item>
+        <item>com.google.android.calendar</item>
+        <item>com.google.android.apps.maps</item>
+        <item>com.google.android.googlequicksearchbox</item>
+        <item>com.google.android.apps.bard</item>
+        <item>com.hyperos4.cn.globalizer.islandbridge</item>
+        <item>com.d4viddf.hyperbridge</item>
+    </string-array>
+
+    <!-- Important notification section whitelist (stock 22 + Global/VN OTT) -->
+    <string-array name="important_section_whitelist">
+        <item>com.tencent.mm</item>
+        <item>com.android.mms</item>
+        <item>com.tencent.mobileqq</item>
+        <item>com.android.phone</item>
+        <item>com.alibaba.android.rimet</item>
+        <item>com.tencent.wework</item>
+        <item>com.ss.android.lark</item>
+        <item>com.ss.android.lark.saxmsa667</item>
+        <item>com.sankuai.xmpp</item>
+        <item>com.tencent.tim</item>
+        <item>com.android.email</item>
+        <item>com.android.emailhd</item>
+        <item>com.netease.mail</item>
+        <item>com.google.android.gm</item>
+        <item>com.microsoft.office.outlook</item>
+        <item>com.yahoo.mobile.client.android.mail</item>
+        <item>com.alibaba.cloudmail</item>
+        <item>com.sina.mail.free</item>
+        <item>com.kingsoft.email</item>
+        <item>com.sohu.mail.client.cordova</item>
+        <item>com.exchange.android</item>
+        <item>com.netease.mobimail</item>
+        <!-- Global & VN messaging -->
+        <item>com.zing.zalo</item>
+        <item>org.telegram.messenger</item>
+        <item>com.facebook.orca</item>
+        <item>com.whatsapp</item>
+        <item>com.discord</item>
+        <item>com.viber.voip</item>
+        <item>jp.naver.line.android</item>
+    </string-array>
+</resources>

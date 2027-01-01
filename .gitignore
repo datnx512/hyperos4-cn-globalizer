@@ -10,5 +10,7 @@ dist/
 *.bak
 *_backup/
 native/gemini_icons.h
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db

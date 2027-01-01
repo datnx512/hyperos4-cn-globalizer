@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.3.0
+- **Xiaomi HyperIsland (Super Island) Upgrade & Optimization (`ENABLE_HYPERISLAND_UPGRADE=1`):**
+  - **Global & Vietnam Whitelist RRO Overlays (`/vendor/overlay`, `priority=999`, zero APK modification, zero Zygisk/LSPosed):**
+    - Added `HyperOSIslandPluginOverlay.apk` (`miui.systemui.plugin`) expanding `config_canShowFocusPackages`, `config_canShowCustomFocusPackages`, `config_dynamic_island_miniwindow_media_whitelist` (unlocks drag-to-MiniWindow for YouTube Music, YouTube, Mochi Music, SoundCloud, Tidal, Deezer, VLC, Poweramp...), `immerse_island_high_priority_apps`, `island_state_callback_packages`, and locking `config_dynamic_island_live_update_blacklist` empty — while preserving 100% of Xiaomi's stock packages.
+    - Added `HyperOSIslandSystemUIOverlay.apk` (`com.android.systemui`) expanding `config_support_block_media_focus_list`, `config_extra_timeout_media_whitelist` (keeps paused Media Island alive longer for Spotify, YouTube Music, Apple Music, Mochi Music, etc.), `config_support_block_focus_global_list`, `important_section_whitelist`, and ensuring `config_showPromotedNotificationsOnAOD=true`.
+  - **Android 17 Native Live Updates (`ENABLE_HYPERISLAND_LIVE_UPDATES=1`):**
+    - Automatically grants `POST_PROMOTED_NOTIFICATIONS` AppOp to installed Global & VN apps (Google Maps, Vietmap Live, Waze, Gemini Live, Grab, Xanh SM/GSM, Shopee, Zalo, Telegram, Messenger, WhatsApp, Discord, Spotify, YouTube Music, Chrome, Downloads, and bridges), fixing Android 17 CN ROM rejections of native Live Updates.
+  - **Built-in Universal Notification → HyperIsland Bridge (`bridge/` → `HyperOSIslandBridge.apk`, `ISLAND_BRIDGE_MODE=auto`):**
+    - Pure-AOSP event-driven `NotificationListenerService` (~22 KB, zero Gradle, zero LSPosed, 0% idle CPU) installed safely post-boot via `pm install -r -g --user 0` in `service.sh` (zero `/system_ext/app` or `/product/*` overlayfs mount — bootloop-safe!).
+    - Bridges ongoing Navigation (Google Maps, Vietmap Live, Waze), Gemini Live sessions, Ride-hailing/Delivery (Grab, Xanh SM/GSM, Be, Shopee), OTT Calls (Zalo, Telegram, Messenger, WhatsApp, Discord), File Downloads, Timers, and user-specified `ISLAND_BRIDGE_APPS` using dual native HyperOS 4 `miui.focus.param` (`param_v2` + `param_island`) + Android 17 `setRequestPromotedOngoing`.
+    - Smart coexistence with **HyperBridge** (`com.d4viddf.hyperbridge`): whitelists & empowers HyperBridge automatically and yields in `auto` mode to prevent duplicate pills.
+  - **Optional Advanced Tuning (opt-in `0` by default for maximum stability):** `HYPERISLAND_GLOW_SHADER`, `HYPERISLAND_REDUCE_DEBUG_OVERHEAD`, `HYPERISLAND_MEDIA_TIMEOUT_MS`, plus independent `ENABLE_HYPERISLAND_RRO`.
+  - Added live HyperIsland diagnostics (RRO status, Live Updates count, bridge listener status) to `action.sh` and clean uninstall (`disallow_listener` + `pm uninstall`) to `uninstall.sh`.
+
 ## v1.2.1
 - **Fix Native Circle to Search (Nav Bar Long-Press Crash on Android 17 CN ROM):**
   - Added an open-source, pure-AOSP static RRO overlay (`overlay/` → `HyperOSContextualSearchOverlay.apk`, compiled with `aapt2` and v2-signed in pure Python by `overlay/build_rro.py`, zero proprietary binaries) mounted systemlessly onto `/vendor/overlay` via `tmpfs`-backed read-only `overlayfs` in `post-fs-data.sh`.

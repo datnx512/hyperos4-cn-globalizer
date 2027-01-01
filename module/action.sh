@@ -98,4 +98,41 @@ echo ""
 echo "--- Google Discover (-1 Screen) & Ask Gemini Pill ---"
 echo "  personal_assistant     = $(settings get system switch_personal_assistant 2>/dev/null)"
 echo "  home_screen_search_bar = $(settings get system key_home_screen_search_bar 2>/dev/null)"
+
+echo ""
+echo "--- Xiaomi HyperIsland Upgrade & Live Updates ---"
+if [ -f "/vendor/overlay/HyperOSIslandPluginOverlay.apk" ]; then
+  echo "[ OK ] /vendor/overlay HyperIsland Plugin RRO mounted"
+else
+  echo "[WARN] HyperIsland Plugin RRO not mounted (reboot required or disabled)"
+fi
+if [ -f "/vendor/overlay/HyperOSIslandSystemUIOverlay.apk" ]; then
+  echo "[ OK ] /vendor/overlay HyperIsland SystemUI RRO mounted"
+else
+  echo "[WARN] HyperIsland SystemUI RRO not mounted (reboot required or disabled)"
+fi
+if cmd overlay list 2>/dev/null | grep -q "\[x\] com.hyperos4.cn.globalizer.island.plugin.overlay"; then
+  echo "[ OK ] RRO active: com.hyperos4.cn.globalizer.island.plugin.overlay"
+fi
+if cmd overlay list 2>/dev/null | grep -q "\[x\] com.hyperos4.cn.globalizer.island.systemui.overlay"; then
+  echo "[ OK ] RRO active: com.hyperos4.cn.globalizer.island.systemui.overlay"
+fi
+echo "  island_feature         = $(getprop persist.sys.feature.island) (anim=$(getprop persist.sys.feature.island.animation), shader=$(getprop persist.sys.feature.island.shader))"
+echo "  island_glow_shader     = $(getprop debug.shader.island_glow.supported) | debug_overhead=$(getprop feature.island.debug)"
+echo "  media_timeout_ms       = $(getprop debug.sysui.miui.media.notif.timeout)"
+echo "  island_bridge_mode     = $(getprop ro.hyperos.island_bridge_mode)"
+PROMO_COUNT=$(cmd appops query-op POST_PROMOTED_NOTIFICATIONS allow 2>/dev/null | grep -c '[^[:space:]]' || echo 0)
+echo "  live_updates_granted   = ${PROMO_COUNT} app(s)"
+if pm path --user 0 com.d4viddf.hyperbridge >/dev/null 2>&1; then
+  echo "[INFO] HyperBridge (com.d4viddf.hyperbridge) installed & whitelisted"
+fi
+if pm path --user 0 com.hyperos4.cn.globalizer.islandbridge >/dev/null 2>&1; then
+  if settings get secure enabled_notification_listeners 2>/dev/null | grep -q "com.hyperos4.cn.globalizer.islandbridge"; then
+    echo "[ OK ] Built-in HyperIsland Bridge listener enabled"
+  else
+    echo "[INFO] Built-in HyperIsland Bridge installed (listener inactive per mode)"
+  fi
+else
+  echo "[INFO] Built-in HyperIsland Bridge not mounted"
+fi
 echo "========================================================"

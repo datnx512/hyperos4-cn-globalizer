@@ -1,7 +1,7 @@
 id=hyperos4_cn_globalizer
-name=HyperOS 4 CN Globalizer (Gemini Live, Ask Gemini, Unified Search & CTS)
-version=v1.2.1
-versionCode=121
+name=HyperOS 4 CN Globalizer (Gemini Live, HyperIsland, Ask Gemini & CTS)
+version=v1.3.0
+versionCode=130
 author=datnx512
-description=All-in-one KernelSU module for Xiaomi HyperOS 4 China ROM (Android 17+): unlocks full Gemini Live, replaces the home screen "Ask XiaoAi" pill with "Ask Gemini", redirects swipe-up search to a unified Google + local search app (e.g. Pixel Search with Google fallback), native Circle to Search, Google Discover (-1 screen) & optional safe debloat / OTA blocker.
+description=All-in-one KernelSU module for Xiaomi HyperOS 4 China ROM (Android 17+): unlocks full Gemini Live, upgrades Xiaomi HyperIsland (Global/VN whitelists, Android 17 Live Updates, Shader/Timeout tuning & systemless Notification Bridge), replaces "Ask XiaoAi" with "Ask Gemini", unified swipe-up search, native Circle to Search, Google Discover (-1 screen) & optional safe debloat / OTA blocker.
 updateJson=https://raw.githubusercontent.com/datnx512/hyperos4-cn-globalizer/main/update.json

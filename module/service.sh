@@ -13,6 +13,14 @@ ENABLE_GOOGLE_HOME_DISCOVER=1
 ENABLE_ASK_GEMINI=1
 ASK_GEMINI_MODE=overlay
 SWIPE_UP_SEARCH_APP="rk.android.app.pixelsearch"
+ENABLE_HYPERISLAND_UPGRADE=1
+ENABLE_HYPERISLAND_RRO=1
+ENABLE_HYPERISLAND_LIVE_UPDATES=1
+HYPERISLAND_GLOW_SHADER=0
+HYPERISLAND_REDUCE_DEBUG_OVERHEAD=0
+HYPERISLAND_MEDIA_TIMEOUT_MS=0
+ISLAND_BRIDGE_MODE=auto
+ISLAND_BRIDGE_APPS=""
 ENABLE_MOD_DEVICE_GLOBAL=0
 ENABLE_DEBLOAT_TIER1=0
 ENABLE_DEBLOAT_TIER2=0
@@ -169,6 +177,152 @@ if [ "$ENABLE_GOOGLE_HOME_DISCOVER" = "1" ] || [ "$ENABLE_ASK_GEMINI" = "1" ] ||
       break
     fi
   done
+fi
+
+# ==============================================================================
+# 3.5. Xiaomi HyperIsland Upgrade, Android 17 Live Updates & Bridge
+# ==============================================================================
+if [ "$ENABLE_HYPERISLAND_UPGRADE" = "1" ]; then
+  # Ensure native Dynamic Island & Blur flags remain enabled (preserve rear screen sync)
+  settings put global support_dynamic_island 1
+  settings put global support_dynamic_island_blur 1
+  settings put secure sub_screen_notification_enable 1
+  settings put secure sub_screen_notification_detail_enable 1
+
+  # Live-sync HyperIsland runtime props (opt-in advanced tuning only)
+  for rp in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop /data/adb/ap/bin/resetprop; do
+    if [ -x "$rp" ]; then
+      "$rp" ro.hyperos.island_bridge_mode "${ISLAND_BRIDGE_MODE:-auto}"
+      "$rp" ro.hyperos.island_bridge_apps "${ISLAND_BRIDGE_APPS}"
+      if [ "$HYPERISLAND_GLOW_SHADER" = "1" ]; then
+        "$rp" debug.shader.island_glow.supported true
+        "$rp" debug.shader.island_glow.resource true
+      fi
+      if [ "$HYPERISLAND_REDUCE_DEBUG_OVERHEAD" = "1" ]; then
+        "$rp" feature.island.debug false
+        "$rp" feature.island.reparent_element.debug false
+      fi
+      if [ -n "$HYPERISLAND_MEDIA_TIMEOUT_MS" ] && [ "$HYPERISLAND_MEDIA_TIMEOUT_MS" != "0" ]; then
+        "$rp" debug.sysui.miui.media.notif.timeout "$HYPERISLAND_MEDIA_TIMEOUT_MS"
+      fi
+      break
+    fi
+  done
+
+  # Install/update built-in HyperIsland Bridge safely post-boot via pm install (zero /system_ext/app overlay)
+  BRIDGE_APK="$MODDIR/files/HyperOSIslandBridge.apk"
+  BRIDGE_STAMP="$MODDIR/.bridge_apk.sha256"
+  if [ -f "$BRIDGE_APK" ]; then
+    case "$ISLAND_BRIDGE_MODE" in
+      off|hyperbridge) ;;
+      *)
+        CUR_HASH=$(sha256sum "$BRIDGE_APK" 2>/dev/null | awk '{print $1}')
+        PREV_HASH=$(cat "$BRIDGE_STAMP" 2>/dev/null | tr -d '\r\n')
+        if ! is_pkg_installed com.hyperos4.cn.globalizer.islandbridge || \
+           { [ -n "$CUR_HASH" ] && [ "$CUR_HASH" != "$PREV_HASH" ]; }; then
+          TMP_BRIDGE="/data/local/tmp/hyperos_island_bridge.apk"
+          cp -f "$BRIDGE_APK" "$TMP_BRIDGE" 2>/dev/null
+          chmod 0644 "$TMP_BRIDGE" 2>/dev/null
+          if pm install -r -g --user 0 "$TMP_BRIDGE" >/dev/null 2>&1; then
+            [ -n "$CUR_HASH" ] && printf '%s\n' "$CUR_HASH" > "$BRIDGE_STAMP"
+          fi
+          rm -f "$TMP_BRIDGE" 2>/dev/null
+        fi
+        ;;
+    esac
+  fi
+
+  # Auto-grant Android 16/17 Promoted Ongoing / Live Updates AppOp to Global & VN apps
+  if [ "$ENABLE_HYPERISLAND_LIVE_UPDATES" = "1" ]; then
+    LIVE_PKGS="
+      com.hyperos4.cn.globalizer.islandbridge
+      com.d4viddf.hyperbridge
+      com.google.android.apps.maps
+      vn.vietmap.live
+      com.waze
+      com.google.android.googlequicksearchbox
+      com.google.android.apps.bard
+      com.google.android.deskclock
+      com.google.android.dialer
+      com.grabtaxi.passenger
+      com.gsm.customer
+      xyz.be.customer
+      com.shopee.vn
+      com.foody.vn.activity
+      com.ubercab
+      com.ubercab.eats
+      com.zing.zalo
+      org.telegram.messenger
+      com.facebook.orca
+      com.whatsapp
+      com.discord
+      com.spotify.music
+      com.google.android.apps.youtube.music
+      com.mochy.mochymusic
+      com.android.chrome
+      com.android.providers.downloads
+      com.android.providers.downloads.ui
+    "
+    if [ -n "$ISLAND_BRIDGE_APPS" ]; then
+      EXTRA_PKGS=$(echo "$ISLAND_BRIDGE_APPS" | tr ',' ' ')
+      LIVE_PKGS="$LIVE_PKGS $EXTRA_PKGS"
+    fi
+    for pkg in $LIVE_PKGS; do
+      if is_pkg_installed "$pkg"; then
+        cmd appops set --user 0 "$pkg" POST_PROMOTED_NOTIFICATIONS allow >/dev/null 2>&1
+      fi
+    done
+  fi
+
+  # Empower HyperIsland Bridge(s): permissions, Doze & HyperOS Millet exemptions
+  CUR_MILLET=$(settings get system MILLET_NO_RESTRICT_APP 2>/dev/null)
+  MILLET_CHANGED=0
+  for bpkg in com.hyperos4.cn.globalizer.islandbridge com.d4viddf.hyperbridge; do
+    if is_pkg_installed "$bpkg"; then
+      pm grant --user 0 "$bpkg" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+      cmd appops set --user 0 "$bpkg" POST_PROMOTED_NOTIFICATIONS allow >/dev/null 2>&1
+      for op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do
+        cmd appops set --user 0 "$bpkg" "$op" allow >/dev/null 2>&1
+      done
+      dumpsys deviceidle whitelist +"$bpkg" >/dev/null 2>&1
+      case ",$CUR_MILLET," in
+        *",$bpkg,"*) ;;
+        *)
+          if [ -z "$CUR_MILLET" ] || [ "$CUR_MILLET" = "null" ]; then
+            CUR_MILLET="$bpkg"
+          else
+            CUR_MILLET="${CUR_MILLET},${bpkg}"
+          fi
+          MILLET_CHANGED=1
+          ;;
+      esac
+    fi
+  done
+  [ "$MILLET_CHANGED" -eq 1 ] && settings put system MILLET_NO_RESTRICT_APP "$CUR_MILLET"
+
+  # Manage built-in HyperIsland Bridge NotificationListenerService safely (preserve user listeners)
+  BRIDGE_COMP="com.hyperos4.cn.globalizer.islandbridge/com.hyperos4.cn.globalizer.islandbridge.IslandBridgeService"
+  if is_pkg_installed com.hyperos4.cn.globalizer.islandbridge; then
+    case "$ISLAND_BRIDGE_MODE" in
+      off|hyperbridge)
+        cmd notification disallow_listener "$BRIDGE_COMP" >/dev/null 2>&1
+        ;;
+      *)
+        cmd notification allow_listener "$BRIDGE_COMP" >/dev/null 2>&1
+        CUR_LISTENERS=$(settings get secure enabled_notification_listeners 2>/dev/null | tr -d '\r\n')
+        case ":$CUR_LISTENERS:" in
+          *":$BRIDGE_COMP:"*) ;;
+          *)
+            if [ -z "$CUR_LISTENERS" ] || [ "$CUR_LISTENERS" = "null" ]; then
+              settings put secure enabled_notification_listeners "$BRIDGE_COMP" >/dev/null 2>&1
+            else
+              settings put secure enabled_notification_listeners "${CUR_LISTENERS}:${BRIDGE_COMP}" >/dev/null 2>&1
+            fi
+            ;;
+        esac
+        ;;
+    esac
+  fi
 fi
 
 # ==============================================================================
